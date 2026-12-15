@@ -132,6 +132,47 @@ public abstract class ItemEditScreen extends ParentScreen {
             if (hovered) {
                 g.setTooltipForNextFrame(font, stack(), mouseX, mouseY);
             }
+            drawSafetyBadge(g, mouseX, mouseY, previewX + size - 4, previewY - 6);
+        }
+    }
+
+    // ---------------------------------------------------------------- server safety
+
+    private @Nullable ItemStack safetyFor;
+    private java.util.List<Component> safetyProblems = java.util.List.of();
+    private java.util.List<Component> safetyNotes = java.util.List.of();
+
+    private void refreshSafety() {
+        ItemStack now = stack();
+        if (safetyFor != null && ItemStack.matches(safetyFor, now)) return;
+        safetyFor = now.copy();
+        safetyProblems = infinityitemeditor.core.ServerSafety.problems(now);
+        safetyNotes = infinityitemeditor.core.ServerSafety.notes(now);
+    }
+
+    /**
+     * A red "!" when servers with anti-crash item checks (TotalFreedom) would delete the item,
+     * a yellow one when they would only strip part of it; hovering lists the reasons.
+     */
+    protected void drawSafetyBadge(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y) {
+        refreshSafety();
+        if (safetyProblems.isEmpty() && safetyNotes.isEmpty()) return;
+        boolean bad = !safetyProblems.isEmpty();
+        int w = 10, h = 10;
+        g.fill(x, y, x + w, y + h, bad ? 0xFFB02020 : 0xFFB09020);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, bad ? 0xFFE03030 : 0xFFE0C030);
+        g.text(font, "!", x + 4, y + 1, 0xFFFFFFFF, true);
+        if (GuiUtil.inside(mouseX, mouseY, x, y, w, h)) {
+            java.util.List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
+            lines.add(Component.translatable(bad ? "gui.serversafe.header" : "gui.serversafe.header.notes")
+                    .withStyle(bad ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.YELLOW).getVisualOrderText());
+            for (Component c : safetyProblems) {
+                lines.addAll(font.split(Component.literal("• ").append(c).withStyle(net.minecraft.ChatFormatting.GRAY), 260));
+            }
+            for (Component c : safetyNotes) {
+                lines.addAll(font.split(Component.literal("• ").append(c).withStyle(net.minecraft.ChatFormatting.YELLOW), 260));
+            }
+            g.setTooltipForNextFrame(font, lines, mouseX, mouseY);
         }
     }
 

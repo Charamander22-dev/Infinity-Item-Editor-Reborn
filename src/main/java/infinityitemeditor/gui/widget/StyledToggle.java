@@ -1,7 +1,9 @@
 package infinityitemeditor.gui.widget;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.function.Consumer;
 
@@ -37,6 +39,11 @@ public class StyledToggle extends StyledButton {
         Component state = value
                 ? Component.translatable("gui.toggle.on").withStyle(ChatFormatting.GREEN)
                 : Component.translatable("gui.toggle.off").withStyle(ChatFormatting.RED);
+        if (label.getContents() instanceof TranslatableContents tc && tc.getArgs().length == 0
+                && Language.getInstance().getOrDefault(tc.getKey()).contains("%")) {
+            setMessage(Component.translatable(tc.getKey(), state).withStyle(label.getStyle()));
+            return;
+        }
         setMessage(Component.empty().append(label).append(": ").append(state));
     }
 }

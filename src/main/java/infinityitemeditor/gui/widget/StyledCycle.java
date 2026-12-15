@@ -1,6 +1,8 @@
 package infinityitemeditor.gui.widget;
 
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -39,6 +41,12 @@ public class StyledCycle<T> extends StyledButton {
             return;
         }
         Component name = names.apply(values.get(index));
+        // Labels like "Glint: %s" carry their own slot for the value: fill it instead of appending.
+        if (label != null && label.getContents() instanceof TranslatableContents tc && tc.getArgs().length == 0
+                && Language.getInstance().getOrDefault(tc.getKey()).contains("%")) {
+            setMessage(Component.translatable(tc.getKey(), name).withStyle(label.getStyle()));
+            return;
+        }
         setMessage(label == null || label.getString().isEmpty() ? name : Component.empty().append(label).append(": ").append(name));
     }
 }
