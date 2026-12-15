@@ -83,7 +83,22 @@ public class Config {
     /** The live NBT / tooltip pane under the main editor's left column. */
     public boolean mainLivePane = true;
 
+    /**
+     * On multiplayer, keeps you under anti-cheat limits (TotalFreedom bans past 100 blocks a
+     * second): caps your horizontal speed and throttles the commands and drops the editor sends.
+     */
+    public boolean serverGuard = true;
+    /** The speed cap in blocks a second (10-95). */
+    public double serverGuardMaxSpeed = 70;
+
+    /** The 3D dummy panel beside every item editor. */
+    public boolean dummyPreview = true;
+
     // Internal - remembered UI state
+    public boolean dummyCollapsed = false;
+    /** Where the dummy panel was dragged to; -1 is the default spot (top right). */
+    public int dummyX = -1;
+    public int dummyY = -1;
     public int mainLeftTab = 0;
     public int mainRightTab = 0;
     public int activeStyle = 0;
@@ -127,6 +142,8 @@ public class Config {
         mainLeftTab = Math.max(0, Math.min(2, mainLeftTab));
         mainRightTab = Math.max(0, Math.min(2, mainRightTab));
         activeStyle = Math.max(0, activeStyle);
+        if (!(serverGuardMaxSpeed >= 10)) serverGuardMaxSpeed = 10;
+        serverGuardMaxSpeed = Math.min(95, serverGuardMaxSpeed);
         if (headApiBase == null || headApiBase.isBlank()) headApiBase = DEFAULT_HEAD_API_BASE;
         while (headApiBase.endsWith("/")) headApiBase = headApiBase.substring(0, headApiBase.length() - 1);
         if (headApiKey == null) headApiKey = DEFAULT_HEAD_API_KEY;

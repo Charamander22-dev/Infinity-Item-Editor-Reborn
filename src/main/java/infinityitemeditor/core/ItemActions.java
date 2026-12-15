@@ -92,6 +92,10 @@ public final class ItemActions {
     public static boolean drop(ItemStack stack) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gameMode == null || stack.isEmpty()) return false;
+        if (!ServerGuard.allowDrop()) {
+            mc.player.sendOverlayMessage(Component.translatable("gui.serverguard.slow"));
+            return false;
+        }
         if (!mc.player.isCreative()) {
             IntegratedServer server = mc.getSingleplayerServer();
             if (server == null) {

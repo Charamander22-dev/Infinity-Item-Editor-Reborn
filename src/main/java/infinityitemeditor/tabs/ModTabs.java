@@ -48,7 +48,7 @@ public final class ModTabs {
             register("hidden", "itemGroup.unavailable", () -> new ItemStack(Items.BARRIER), true, TabContents::hidden);
         }
         if (config.savedItemsTabEnabled) {
-            register("saved", "itemGroup.ItemCollections", () -> new ItemStack(Items.ENDER_CHEST), true,
+            saved = register("saved", "itemGroup.ItemCollections", () -> new ItemStack(Items.ENDER_CHEST), true,
                     (params, out) -> {
                         SavedItems.items().forEach(out::accept);
                         infinityitemeditor.collection.LegacyCollections.boxes().forEach(out::accept);
@@ -69,7 +69,41 @@ public final class ModTabs {
         }
     }
 
-    private static void register(String id, String titleKey, Supplier<ItemStack> icon, boolean dynamic,
+    private static @org.jspecify.annotations.Nullable CreativeModeTab saved;
+
+    /** The Saved Items tab, or null when it is turned off in the config. */
+    public static @org.jspecify.annotations.Nullable CreativeModeTab saved() {
+        return saved;
+    }
+
+    /**
+     * Saves the item to the Saved Items tab, or removes it when it is already saved, tells the
+     * player which, and refreshes the tab if it is the one on screen.
+     */
+    public static void toggleSaved(ItemStack stack) {
+        Minecraft mc = Minecraft.getInstance();
+        if (stack.isEmpty()) {
+            if (mc.player != null) mc.player.sendOverlayMessage(Component.translatable("gui.saved.nothing"));
+            return;
+        }
+        boolean removed = SavedItems.remove(stack);
+        if (!removed) SavedItems.add(stack);
+        if (mc.player != null) {
+            mc.player.sendOverlayMessage(Component.translatable(removed ? "gui.saved.removed" : "gui.saved.added", stack.getHoverName()));
+        }
+        refreshSaved();
+    }
+
+    /** Re-selects the Saved Items tab when it is open, so its contents match the file. */
+    public static void refreshSaved() {
+        Minecraft mc = Minecraft.getInstance();
+        if (saved != null && mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen creative
+                && infinityitemeditor.mixin.CreativeModeInventoryScreenAccessor.infinityitemeditor$selectedTab() == saved) {
+            ((infinityitemeditor.mixin.CreativeModeInventoryScreenAccessor) creative).infinityitemeditor$selectTab(saved);
+        }
+    }
+
+    private static CreativeModeTab register(String id, String titleKey, Supplier<ItemStack> icon, boolean dynamic,
                                  BiConsumer<CreativeModeTab.ItemDisplayParameters, SafeOutput> contents) {
         CreativeModeTab.Builder builder = FabricCreativeModeTab.builder();
         // Tabs with a search bar get the vanilla search background, which has the text field.
@@ -95,6 +129,7 @@ public final class ModTabs {
                 .build();
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Identifier.fromNamespaceAndPath(InfinityItemEditor.MODID, id), tab);
         if (dynamic) DYNAMIC.add(tab);
+        return tab;
     }
 
     public static boolean isDynamic(CreativeModeTab tab) {

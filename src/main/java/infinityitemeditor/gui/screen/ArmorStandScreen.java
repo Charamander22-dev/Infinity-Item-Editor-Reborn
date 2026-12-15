@@ -73,6 +73,7 @@ public class ArmorStandScreen extends ItemEditScreen {
 
     public ArmorStandScreen(Screen parent, EditSession session) {
         super(Component.translatable("gui.armorstandeditor"), parent, session);
+        showDummy = false; // it has its own, larger posed preview
     }
 
     // ---------------------------------------------------------------- data

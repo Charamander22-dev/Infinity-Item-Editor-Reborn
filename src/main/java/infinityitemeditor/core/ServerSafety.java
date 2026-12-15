@@ -4,11 +4,13 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.network.Filterable;
@@ -26,6 +28,7 @@ import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
 import net.minecraft.world.item.equipment.Equippable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -73,6 +76,26 @@ public final class ServerSafety {
     private static final Set<String> PROJECTILES = Set.of("minecraft:ender_pearl", "minecraft:snowball", "minecraft:egg",
             "minecraft:experience_bottle", "minecraft:potion", "minecraft:firework_rocket", "minecraft:arrow",
             "minecraft:spectral_arrow", "minecraft:trident");
+    /** Enchantments that throw you (or others) around: above this level they can break the server's speed limit. */
+    private static final Set<String> FLING_ENCHANTMENTS = Set.of("minecraft:knockback", "minecraft:punch",
+            "minecraft:wind_burst", "minecraft:riptide", "minecraft:lunge");
+    private static final int MAX_FLING_LEVEL = 5;
+    private static final String[] INNER_ITEM_LISTS = {"minecraft:container", "minecraft:bundle_contents",
+            "minecraft:charged_projectiles", "minecraft:use_remainder"};
+
+    /**
+     * The safe ceiling of a speed or knockback attribute modifier, or -1 when the attribute has none.
+     * movement_speed is 0.1 by default, flying_speed 0.05: past these the player outruns 100 blocks/s.
+     */
+    private static double speedCap(String id, String operation) {
+        boolean add = operation.equals("add_value");
+        return switch (id) {
+            case "minecraft:movement_speed" -> add ? 0.3 : 3;
+            case "minecraft:flying_speed" -> add ? 0.1 : 3;
+            case "minecraft:attack_knockback" -> 5;
+            default -> -1;
+        };
+    }
 
     private ServerSafety() {
     }
@@ -95,6 +118,26 @@ public final class ServerSafety {
         if (entity.contains("Owner") || entity.contains("owner")) {
             out.add(Component.translatable("gui.serversafe.owner"));
         }
+        // Speed and knockback: past ~100 blocks a second TotalFreedom bans for "moving too quickly".
+        ItemAttributeModifiers modifiers = stack.get(DataComponents.ATTRIBUTE_MODIFIERS);
+        if (modifiers != null) {
+            for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
+                String id = ItemData.holderId(entry.attribute());
+                double amount = entry.modifier().amount();
+                double cap = speedCap(id, entry.modifier().operation().getSerializedName());
+                boolean fast = cap >= 0 && amount > cap;
+                if (fast) out.add(Component.translatable("gui.serversafe.speed", id, trim(amount)));
+            }
+        }
+        var enchantments = stack.get(DataComponents.ENCHANTMENTS);
+        if (enchantments != null) {
+            for (var e : enchantments.entrySet()) {
+                String id = ItemData.holderId(e.getKey());
+                if (FLING_ENCHANTMENTS.contains(id) && e.getIntValue() > MAX_FLING_LEVEL) {
+                    out.add(Component.translatable("gui.serversafe.speed", id, e.getIntValue()));
+                }
+            }
+        }
         return out;
     }
 
@@ -110,8 +153,6 @@ public final class ServerSafety {
             problem(out, depth, "depth", MAX_CONTAINER_DEPTH);
             return;
         }
-        int before = out.size();
-
         // A damageable item that stacks.
         if (stack.getPrototype().getOrDefault(DataComponents.MAX_DAMAGE, 0) > 0
                 && stack.getOrDefault(DataComponents.MAX_STACK_SIZE, 1) > 1) {
@@ -283,12 +324,10 @@ public final class ServerSafety {
             }
             if (count > MAX_NESTED_CONTAINER_ITEMS) problem(out, depth, "nested.count", count, MAX_NESTED_CONTAINER_ITEMS);
         }
-        // Stop after the first item inside that fails: one line per bad item is enough.
-        if (out.size() > before) return;
+        // Every item inside, so the list shows everything that is wrong at once.
         for (Tag tag : inner) {
             if (tag == null) continue;
             ItemStack.CODEC.parse(ItemData.ops(), tag).result().ifPresent(item -> check(item, depth + 1, agg, out));
-            if (out.size() > before) return;
         }
     }
 
@@ -450,5 +489,319 @@ public final class ServerSafety {
             }
         }
         return null;
+    }
+
+    // ---------------------------------------------------------------- make safe
+
+    /**
+     * A copy of the item with everything these servers object to brought into their limits: lists
+     * cut to the allowed length, numbers clamped, unsafe text events and legacy keys removed. Only
+     * what cannot be shrunk sensibly (a data blob over the NBT budget) is left for you to fix.
+     */
+    public static ItemStack makeSafe(ItemStack stack) {
+        try {
+            return fixItem(stack.copy(), 0);
+        } catch (RuntimeException e) {
+            return stack;
+        }
+    }
+
+    private static ItemStack fixItem(ItemStack stack, int depth) {
+        if (stack.isEmpty()) return stack;
+        CompoundTag root = ItemData.toTag(stack);
+        CompoundTag c = root.getCompoundOrEmpty("components");
+
+        // A damageable item that stacks: back to one per stack.
+        if (stack.getPrototype().getOrDefault(DataComponents.MAX_DAMAGE, 0) > 0 && stack.getOrDefault(DataComponents.MAX_STACK_SIZE, 1) > 1) {
+            c.remove("minecraft:max_stack_size");
+            if (root.getIntOr("count", 1) > 1) root.putInt("count", 1);
+        }
+
+        if (c.get("minecraft:potion_contents") instanceof CompoundTag potion) truncate(potion, "custom_effects", MAX_POTION_EFFECTS);
+        if (c.get("minecraft:suspicious_stew_effects") instanceof ListTag stew) truncate(stew, MAX_POTION_EFFECTS);
+
+        // One random teleport at most, with a sane diameter.
+        if (c.get("minecraft:consumable") instanceof CompoundTag consumable && consumable.get("on_consume_effects") instanceof ListTag effects) {
+            boolean seen = false;
+            for (int i = 0; i < effects.size(); i++) {
+                if (!(effects.get(i) instanceof CompoundTag e) || !e.getStringOr("type", "").endsWith("teleport_randomly")) continue;
+                if (seen) {
+                    effects.remove(i--);
+                    continue;
+                }
+                seen = true;
+                float d = e.getFloatOr("diameter", 16f);
+                if (!Float.isFinite(d) || d <= 0 || d > 64) e.putFloat("diameter", Float.isFinite(d) && d > 64 ? 64f : 16f);
+            }
+        }
+
+        if (c.get("minecraft:fireworks") instanceof CompoundTag fireworks && fireworks.get("explosions") instanceof ListTag explosions) {
+            truncate(explosions, MAX_FIREWORK_EXPLOSIONS);
+            for (Tag e : explosions) if (e instanceof CompoundTag explosion) fixExplosion(explosion);
+        }
+        if (c.get("minecraft:firework_explosion") instanceof CompoundTag explosion) fixExplosion(explosion);
+        if (c.get("minecraft:banner_patterns") instanceof ListTag banner) truncate(banner, MAX_BANNER_PATTERNS);
+
+        // Equippable: only on items wearable by default, with their own equip sound.
+        if (c.contains("minecraft:equippable")) {
+            Equippable proto = stack.getPrototype().get(DataComponents.EQUIPPABLE);
+            if (proto == null) {
+                c.remove("minecraft:equippable");
+            } else if (c.get("minecraft:equippable") instanceof CompoundTag equippable) {
+                Tag protoTag = ItemData.encodeComponent(DataComponents.EQUIPPABLE, proto).result().orElse(null);
+                Tag sound = protoTag instanceof CompoundTag p ? p.get("equip_sound") : null;
+                if (sound == null) equippable.remove("equip_sound");
+                else equippable.put("equip_sound", sound.copy());
+                if (equippable.get("allowed_entities") instanceof ListTag allowed && allowed.size() > 256) equippable.remove("allowed_entities");
+            }
+        }
+
+        if (c.get("minecraft:custom_model_data") instanceof CompoundTag cmd) {
+            for (String key : new String[]{"floats", "flags", "strings", "colors"}) truncate(cmd, key, MAX_CUSTOM_MODEL_DATA);
+            if (cmd.get("strings") instanceof ListTag strings) {
+                for (int i = 0; i < strings.size(); i++) {
+                    if (strings.get(i) instanceof StringTag s && s.value().length() > 256) strings.set(i, StringTag.valueOf(s.value().substring(0, 256)));
+                }
+            }
+        }
+
+        // Text: names, lore, books.
+        fixTextKey(c, "minecraft:custom_name", MAX_NAME);
+        fixTextKey(c, "minecraft:item_name", MAX_NAME);
+        if (c.get("minecraft:lore") instanceof ListTag lore) {
+            truncate(lore, MAX_LORE_LINES);
+            for (int i = 0; i < lore.size(); i++) lore.set(i, fixText(lore.get(i), MAX_LORE_LINE));
+        }
+        if (c.get("minecraft:written_book_content") instanceof CompoundTag book && book.get("pages") instanceof ListTag pages) {
+            truncate(pages, MAX_BOOK_PAGES);
+            for (int i = 0; i < pages.size(); i++) {
+                if (pages.get(i) instanceof CompoundTag page && page.contains("raw")) {
+                    page.put("raw", fixText(page.get("raw"), MAX_BOOK_PAGE));
+                    if (page.contains("filtered")) page.put("filtered", fixText(page.get("filtered"), MAX_BOOK_PAGE));
+                } else {
+                    pages.set(i, fixText(pages.get(i), MAX_BOOK_PAGE));
+                }
+            }
+        }
+        if (c.get("minecraft:writable_book_content") instanceof CompoundTag book && book.get("pages") instanceof ListTag pages) {
+            truncate(pages, MAX_BOOK_PAGES);
+            for (int i = 0; i < pages.size(); i++) {
+                Tag page = pages.get(i);
+                String raw = page instanceof StringTag s ? s.value() : page instanceof CompoundTag p ? p.getStringOr("raw", "") : "";
+                raw = raw.replace("click_event", "click").replace("hover_event", "hover");
+                if (raw.length() > MAX_BOOK_PAGE) raw = raw.substring(0, MAX_BOOK_PAGE);
+                pages.set(i, StringTag.valueOf(raw));
+            }
+        }
+
+        // Attribute modifiers: at most 64, no NaN, scale / waypoint / speed / knockback inside their caps.
+        if (c.get("minecraft:attribute_modifiers") instanceof ListTag modifiers) {
+            truncate(modifiers, MAX_ATTRIBUTE_MODIFIERS);
+            for (int i = 0; i < modifiers.size(); i++) {
+                if (!(modifiers.get(i) instanceof CompoundTag m)) continue;
+                String type = m.getStringOr("type", "");
+                if (!type.contains(":")) type = "minecraft:" + type;
+                double amount = m.getDoubleOr("amount", 0);
+                if (!Double.isFinite(amount)) {
+                    modifiers.remove(i--);
+                    continue;
+                }
+                double cap = type.equals("minecraft:scale") ? MAX_SCALE
+                        : type.equals("minecraft:waypoint_transmit_range") || type.equals("minecraft:waypoint_receive_range") ? MAX_WAYPOINT_RANGE : -1;
+                if (cap >= 0 && Math.abs(amount) > cap) m.putDouble("amount", Math.copySign(cap, amount));
+                double speed = speedCap(type, m.getStringOr("operation", "add_value"));
+                if (speed >= 0 && amount > speed) m.putDouble("amount", speed);
+            }
+        }
+        if (c.get("minecraft:enchantments") instanceof CompoundTag enchantments) {
+            for (String key : new ArrayList<>(enchantments.keySet())) {
+                String id = key.contains(":") ? key : "minecraft:" + key;
+                if (FLING_ENCHANTMENTS.contains(id) && enchantments.getIntOr(key, 0) > MAX_FLING_LEVEL) enchantments.putInt(key, MAX_FLING_LEVEL);
+            }
+        }
+
+        String damageType = c.getStringOr("minecraft:damage_type", "");
+        if (damageType.endsWith("generic_kill") || damageType.endsWith("out_of_world")) c.remove("minecraft:damage_type");
+        if (c.get("minecraft:instrument") instanceof CompoundTag instrument && !(instrument.getFloatOr("range", 0f) <= MAX_INSTRUMENT_RANGE)) {
+            instrument.putFloat("range", MAX_INSTRUMENT_RANGE);
+        }
+        long predicates = countBlocks(c.get("minecraft:can_break")) + countBlocks(c.get("minecraft:can_place_on")) + countBlocks(c.get("minecraft:tool"));
+        if (predicates > MAX_PREDICATE_ENTRIES) {
+            c.remove("minecraft:can_break");
+            c.remove("minecraft:can_place_on");
+        }
+
+        if (c.get("minecraft:custom_data") instanceof CompoundTag custom) {
+            for (String key : new ArrayList<>(custom.keySet())) {
+                if (LEGACY_ROOT_KEYS.contains(key) || key.startsWith("VV|") || key.startsWith("VB|")) custom.remove(key);
+            }
+        }
+        String item = ItemData.itemId(stack.getItem());
+        for (String key : new String[]{"minecraft:entity_data", "minecraft:bucket_entity_data"}) {
+            if (!(c.get(key) instanceof CompoundTag entity)) continue;
+            String id = entity.getStringOr("id", "");
+            if (PROJECTILES.contains(id)) {
+                c.remove(key);
+                continue;
+            }
+            if (item.startsWith("minecraft:") && item.endsWith("_spawn_egg") && !id.isEmpty()) {
+                String expected = item.substring(0, item.length() - "_spawn_egg".length());
+                if (!expected.equals(id)) entity.putString("id", expected);
+            }
+            removeBadFields(entity, 0);
+        }
+
+        // Click events and non-text hovers anywhere in the item's data.
+        for (String key : new ArrayList<>(c.keySet())) stripEvents(c.get(key), 0);
+
+        // Items inside: fixed the same way; past the depth limit they are taken out.
+        if (depth >= MAX_CONTAINER_DEPTH) {
+            for (String key : INNER_ITEM_LISTS) c.remove(key);
+        } else {
+            if (c.get("minecraft:container") instanceof ListTag container) {
+                for (Tag t : container) {
+                    if (t instanceof CompoundTag slot && slot.contains("item")) slot.put("item", fixItemTag(slot.get("item"), depth + 1));
+                }
+                if (depth > 0) {
+                    long count = 0;
+                    for (int i = 0; i < container.size(); i++) {
+                        CompoundTag inner = container.getCompoundOrEmpty(i).getCompoundOrEmpty("item");
+                        int n = inner.getIntOr("count", 1);
+                        if (count + n > MAX_NESTED_CONTAINER_ITEMS) {
+                            int keep = (int) (MAX_NESTED_CONTAINER_ITEMS - count);
+                            if (keep <= 0) {
+                                container.remove(i--);
+                                continue;
+                            }
+                            inner.putInt("count", keep);
+                            n = keep;
+                        }
+                        count += n;
+                    }
+                }
+            }
+            for (String key : new String[]{"minecraft:bundle_contents", "minecraft:charged_projectiles"}) {
+                if (c.get(key) instanceof ListTag list) {
+                    for (int i = 0; i < list.size(); i++) list.set(i, fixItemTag(list.get(i), depth + 1));
+                }
+            }
+            if (c.contains("minecraft:use_remainder")) c.put("minecraft:use_remainder", fixItemTag(c.get("minecraft:use_remainder"), depth + 1));
+        }
+
+        if (c.isEmpty()) root.remove("components");
+        else root.put("components", c);
+        return ItemData.fromTag(root).result().orElse(stack);
+    }
+
+    private static Tag fixItemTag(Tag tag, int depth) {
+        var parsed = ItemStack.CODEC.parse(ItemData.ops(), tag).result();
+        if (parsed.isEmpty()) return tag;
+        return ItemData.toTag(fixItem(parsed.get(), depth));
+    }
+
+    private static void fixExplosion(CompoundTag explosion) {
+        truncate(explosion, "colors", MAX_FIREWORK_COLORS);
+        truncate(explosion, "fade_colors", MAX_FIREWORK_COLORS);
+    }
+
+    private static void truncate(ListTag list, int max) {
+        while (list.size() > max) list.remove(list.size() - 1);
+    }
+
+    /** Cuts a list or int array under the key to at most max entries. */
+    private static void truncate(CompoundTag tag, String key, int max) {
+        Tag value = tag.get(key);
+        if (value instanceof ListTag list) {
+            truncate(list, max);
+        } else if (value instanceof IntArrayTag array && array.size() > max) {
+            tag.put(key, new IntArrayTag(Arrays.copyOf(array.getAsIntArray(), max)));
+        }
+    }
+
+    private static void fixTextKey(CompoundTag components, String key, int max) {
+        Tag text = components.get(key);
+        if (text != null) components.put(key, fixText(text, max));
+    }
+
+    /**
+     * A text that would be called unsafe (click, hover, translate with arguments) becomes plain
+     * formatted text; one that is too long is cut to the limit, keeping its colors.
+     */
+    private static Tag fixText(Tag tag, int max) {
+        var parsed = ComponentSerialization.CODEC.parse(ItemData.ops(), tag).result();
+        if (parsed.isEmpty()) return tag;
+        Component text = parsed.get();
+        boolean changed = false;
+        if (unsafeText(text, new int[1]) != null) {
+            text = TextFormat.parse(TextFormat.toLegacy(text));
+            changed = true;
+        }
+        if (text.getString().length() > max) {
+            text = TextFormat.parse(cutLegacy(TextFormat.toLegacy(text), max));
+            changed = true;
+        }
+        if (!changed) return tag;
+        return ComponentSerialization.CODEC.encodeStart(ItemData.ops(), text).result().orElse(tag);
+    }
+
+    /** The legacy (&amp;-code) text cut after max visible characters; codes do not count. */
+    private static String cutLegacy(String legacy, int max) {
+        StringBuilder sb = new StringBuilder();
+        int visible = 0;
+        for (int i = 0; i < legacy.length() && visible < max; i++) {
+            char ch = legacy.charAt(i);
+            if (ch == '&' && i + 1 < legacy.length()) {
+                char next = legacy.charAt(i + 1);
+                if (next == '&') {
+                    sb.append("&&");
+                    i++;
+                    visible++;
+                    continue;
+                }
+                if (next == '#' && i + 8 <= legacy.length()) {
+                    sb.append(legacy, i, i + 8);
+                    i += 7;
+                    continue;
+                }
+                sb.append(ch).append(next);
+                i++;
+                continue;
+            }
+            sb.append(ch);
+            visible++;
+        }
+        return sb.toString();
+    }
+
+    /** Removes every click_event, and every hover_event that is not show_text, under the tag. */
+    private static void stripEvents(Tag tag, int depth) {
+        if (tag == null || depth > 64) return;
+        if (tag instanceof CompoundTag compound) {
+            compound.remove("click_event");
+            if (compound.contains("hover_event")) {
+                String action = compound.get("hover_event") instanceof CompoundTag hover ? hover.getStringOr("action", "").toLowerCase(Locale.ROOT) : "";
+                if (!action.equals("show_text") && !action.equals("minecraft:show_text")) compound.remove("hover_event");
+            }
+            for (String key : new ArrayList<>(compound.keySet())) stripEvents(compound.get(key), depth + 1);
+        } else if (tag instanceof ListTag list) {
+            for (Tag child : list) stripEvents(child, depth + 1);
+        }
+    }
+
+    private static void removeBadFields(CompoundTag tag, int depth) {
+        if (depth > MAX_NBT_DEPTH) return;
+        for (String field : INT_ARRAY_FIELDS) {
+            if (tag.get(field) instanceof ListTag list && list.size() >= 4
+                    && list.get(0) instanceof StringTag s && s.value().equals("I")) {
+                tag.remove(field);
+            }
+        }
+        for (String field : NUMERIC_FIELDS) {
+            Tag value = tag.get(field);
+            if (value != null && !(value instanceof NumericTag)) tag.remove(field);
+        }
+        for (String key : new ArrayList<>(tag.keySet())) {
+            if (tag.get(key) instanceof CompoundTag child) removeBadFields(child, depth + 1);
+        }
     }
 }

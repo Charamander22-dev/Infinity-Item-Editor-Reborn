@@ -72,7 +72,7 @@ public abstract class ItemEditScreen extends ParentScreen {
     /** Back, Reset, Save and Drop along the bottom edge. */
     protected void addFooter() {
         int w = 60;
-        int total = w * 4 + 12;
+        int total = w * 5 + 16;
         int x = width / 2 - total / 2;
         int y = height - 24;
         add(StyledButton.of(x, y, w, 20, Component.translatable("gui.main.back"), this::onClose));
@@ -106,6 +106,12 @@ public abstract class ItemEditScreen extends ParentScreen {
         drop.tooltip(Component.translatable("gui.main.copyclipboard"));
         drop.active(canPlace);
         if (!canPlace) drop.tooltip(Component.translatable("gui.main.needcreative"));
+        // Into the Saved Items creative tab (Item Collections); again takes it out.
+        add(StyledButton.of(x + (w + 4) * 4, y, w, 20, Component.translatable("gui.main.collect"), () -> {
+            boolean removed = infinityitemeditor.collection.SavedItems.contains(stack());
+            infinityitemeditor.tabs.ModTabs.toggleSaved(stack());
+            showOk(Component.translatable(removed ? "gui.main.uncollected" : "gui.main.savedcollection"));
+        })).tooltip(Component.translatable("gui.main.collect.tooltip"));
     }
 
     @Override
@@ -134,6 +140,29 @@ public abstract class ItemEditScreen extends ParentScreen {
             }
             drawSafetyBadge(g, mouseX, mouseY, previewX + size - 4, previewY - 6);
         }
+        if (showDummy && infinityitemeditor.config.Config.get().dummyPreview) {
+            dummy.draw(g, font, width, height, stack(), mouseX, mouseY);
+        }
+    }
+
+    /** The 3D dummy panel; screens with their own 3D view turn it off. */
+    protected boolean showDummy = true;
+    private final DummyPreview dummy = new DummyPreview();
+
+    private boolean dummyActive() {
+        return showDummy && infinityitemeditor.config.Config.get().dummyPreview;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dummyActive() && dummy.mouseDragged(event.x(), event.y(), dx, dy, width, height)) return true;
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (dummyActive() && dummy.mouseReleased()) return true;
+        return super.mouseReleased(event);
     }
 
     // ---------------------------------------------------------------- server safety
@@ -156,28 +185,77 @@ public abstract class ItemEditScreen extends ParentScreen {
      */
     protected void drawSafetyBadge(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y) {
         refreshSafety();
+        badgeShown = false;
         if (safetyProblems.isEmpty() && safetyNotes.isEmpty()) return;
         boolean bad = !safetyProblems.isEmpty();
         int w = 10, h = 10;
-        g.fill(x, y, x + w, y + h, bad ? 0xFFB02020 : 0xFFB09020);
+        badgeShown = true;
+        badgeX = x;
+        badgeY = y;
+        boolean hover = GuiUtil.inside(mouseX, mouseY, x, y, w, h);
+        g.fill(x, y, x + w, y + h, hover ? 0xFFFFFFFF : bad ? 0xFFB02020 : 0xFFB09020);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, bad ? 0xFFE03030 : 0xFFE0C030);
         g.text(font, "!", x + 4, y + 1, 0xFFFFFFFF, true);
-        if (GuiUtil.inside(mouseX, mouseY, x, y, w, h)) {
+        if (hover) {
             java.util.List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
-            lines.add(Component.translatable(bad ? "gui.serversafe.header" : "gui.serversafe.header.notes")
-                    .withStyle(bad ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.YELLOW).getVisualOrderText());
-            for (Component c : safetyProblems) {
-                lines.addAll(font.split(Component.literal("• ").append(c).withStyle(net.minecraft.ChatFormatting.GRAY), 260));
+            if (bad) {
+                lines.add(Component.translatable("gui.serversafe.header", safetyProblems.size())
+                        .withStyle(net.minecraft.ChatFormatting.RED).getVisualOrderText());
+                addGrouped(lines, safetyProblems, net.minecraft.ChatFormatting.GRAY);
             }
-            for (Component c : safetyNotes) {
-                lines.addAll(font.split(Component.literal("• ").append(c).withStyle(net.minecraft.ChatFormatting.YELLOW), 260));
+            if (!safetyNotes.isEmpty()) {
+                lines.add(Component.translatable("gui.serversafe.header.notes").withStyle(net.minecraft.ChatFormatting.YELLOW).getVisualOrderText());
+                addGrouped(lines, safetyNotes, net.minecraft.ChatFormatting.YELLOW);
             }
+            lines.add(Component.translatable("gui.serversafe.clicktofix").withStyle(net.minecraft.ChatFormatting.GREEN).getVisualOrderText());
             g.setTooltipForNextFrame(font, lines, mouseX, mouseY);
         }
     }
 
+    private boolean badgeShown;
+    private int badgeX, badgeY;
+
+    /** The same reason found on several items is listed once, with how many times. */
+    private void addGrouped(java.util.List<net.minecraft.util.FormattedCharSequence> lines, java.util.List<Component> reasons, net.minecraft.ChatFormatting color) {
+        java.util.Map<String, Component> first = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        for (Component c : reasons) {
+            String key = c.getString();
+            first.putIfAbsent(key, c);
+            counts.merge(key, 1, Integer::sum);
+        }
+        for (var e : first.entrySet()) {
+            int n = counts.get(e.getKey());
+            net.minecraft.network.chat.MutableComponent line = Component.literal("• ").append(e.getValue());
+            if (n > 1) line.append(Component.literal("  ×" + n).withStyle(net.minecraft.ChatFormatting.WHITE));
+            lines.addAll(font.split(line.withStyle(color), 280));
+        }
+    }
+
+    /** Fixes everything the badge lists that can be brought into the safe range. */
+    protected void makeSafe() {
+        ItemStack before = stack();
+        ItemStack fixed = infinityitemeditor.core.ServerSafety.makeSafe(before);
+        if (ItemStack.matches(before, fixed)) {
+            showError(Component.translatable("gui.serversafe.nothingfixed").getString());
+            return;
+        }
+        int was = safetyProblems.size() + safetyNotes.size();
+        if (!apply(ItemStack.validateStrict(fixed))) return;
+        refreshSafety();
+        int left = safetyProblems.size() + safetyNotes.size();
+        rebuildWidgets();
+        if (left == 0) showOk(Component.translatable("gui.serversafe.fixed", was));
+        else showError(Component.translatable("gui.serversafe.fixedsome", was - left, left).getString());
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (dummyActive() && dummy.mouseClicked(event.x(), event.y(), width, height)) return true;
+        if (badgeShown && GuiUtil.inside(event.x(), event.y(), badgeX, badgeY, 10, 10)) {
+            makeSafe();
+            return true;
+        }
         if (showPreview && !stack().isEmpty()) {
             int size = 16 * previewScale;
             if (GuiUtil.inside(event.x(), event.y(), previewX, previewY, size, size) && !(this instanceof ItemInspectorScreen)) {

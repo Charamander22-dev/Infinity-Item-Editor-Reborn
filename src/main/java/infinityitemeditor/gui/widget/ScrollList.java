@@ -79,12 +79,17 @@ public class ScrollList<T> extends AbstractWidget {
         return row < entries.size() ? row : -1;
     }
 
+    /** The width the rows are drawn at (the list minus its border and scrollbar). */
+    public int rowWidth() {
+        return width - 4 - (maxScroll() > 0 ? SCROLLBAR + 1 : 0);
+    }
+
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (drawPanel) {
             StyleManager.get().panel(g, getX(), getY(), width, height);
         }
-        int rowWidth = width - 4 - (maxScroll() > 0 ? SCROLLBAR + 1 : 0);
+        int rowWidth = rowWidth();
         g.enableScissor(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1);
         int first = Math.max(0, (int) (scroll / rowHeight));
         int hoveredRow = isMouseOver(mouseX, mouseY) ? rowAt(mouseY) : -1;

@@ -39,6 +39,10 @@ import java.util.Map;
 public class BannerScreen extends ItemEditScreen {
     private static final int SWATCH = 14;
     private static DyeColor color = DyeColor.RED;
+    /** Width of the ▲ ▼ ✕ buttons on each layer row. */
+    private static final int ROW_BUTTONS = 36;
+    /** When on, clicking a pattern swaps the selected layer's pattern instead of adding a layer. */
+    private static boolean replaceMode = false;
     private int selectedLayer = -1;
     private int swatchX, layerSwatchY, baseSwatchY;
     private ScrollList<Holder<BannerPattern>> patternList;
@@ -122,7 +126,7 @@ public class BannerScreen extends ItemEditScreen {
             g.text(font, GuiUtil.ellipsize(font, Component.translatable(p.value().translationKey() + "." + color.getName()), w - 24), x + 20, y + 6, 0xFFFFFFFF);
         }, (p, i, event, lx) -> {
             List<BannerPatternLayers.Layer> list = layers();
-            if (event.hasShiftDown() && selectedLayer >= 0 && selectedLayer < list.size()) {
+            if ((replaceMode || event.hasShiftDown()) && selectedLayer >= 0 && selectedLayer < list.size()) {
                 // Shift: change the selected layer's pattern, keeping its color.
                 list.set(selectedLayer, new BannerPatternLayers.Layer(p, list.get(selectedLayer).color()));
             } else {
@@ -142,7 +146,17 @@ public class BannerScreen extends ItemEditScreen {
             g.fill(x + 2, y + 2, x + 12, y + 12, 0xFF000000);
             g.fill(x + 3, y + 3, x + 11, y + 11, 0xFF000000 | layer.color().getTextureDiffuseColor());
             int textColor = index >= 6 ? 0xFFFFAA55 : 0xFFFFFFFF;
-            g.text(font, GuiUtil.ellipsize(font, Component.literal((index + 1) + ". ").append(layer.description()), w - 20), x + 16, y + 3, textColor);
+            g.text(font, GuiUtil.ellipsize(font, Component.literal((index + 1) + ". ").append(layer.description()), w - 20 - ROW_BUTTONS), x + 16, y + 3, textColor);
+            // Move up, move down, delete: right on the row.
+            String[] icons = {"▲", "▼", "✕"};
+            for (int b = 0; b < icons.length; b++) {
+                int bx = x + w - ROW_BUTTONS + b * 12;
+                boolean over = hovered && mx >= bx && mx < bx + 12;
+                boolean usable = b == 2 || (b == 0 ? index > 0 : index < list.size() - 1);
+                if (over && usable) g.fill(bx, y, bx + 12, y + h, 0x40FFFFFF);
+                g.text(font, icons[b], bx + 2, y + 3, !usable ? 0xFF505050 : b == 2 ? (over ? 0xFFFF5555 : 0xFFA05050) : (over ? 0xFFFFFF55 : 0xFFA0A0A0));
+            }
+            if (hovered && mx >= x + w - ROW_BUTTONS) return;
             if (hovered) {
                 List<Component> tip = new ArrayList<>();
                 tip.add(layer.description());
@@ -151,12 +165,33 @@ public class BannerScreen extends ItemEditScreen {
                 g.setComponentTooltipForNextFrame(font, tip, mx, my);
             }
         }, (index, i, event, lx) -> {
+            int rowW = layerList.rowWidth();
+            if (lx >= rowW - ROW_BUTTONS && lx < rowW) {
+                int b = (int) ((lx - (rowW - ROW_BUTTONS)) / 12);
+                if (b == 2) {
+                    List<BannerPatternLayers.Layer> list = layers();
+                    if (index < list.size()) list.remove((int) index);
+                    if (selectedLayer == index) selectedLayer = -1;
+                    else if (selectedLayer > index) selectedLayer--;
+                    setLayers(list);
+                } else {
+                    selectedLayer = index;
+                    move(b == 0 ? -1 : 1);
+                }
+                return;
+            }
             if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                 List<BannerPatternLayers.Layer> list = layers();
                 if (index < list.size()) list.remove((int) index);
                 setLayers(list);
             } else {
                 selectedLayer = index == selectedLayer ? -1 : index;
+                // The swatches show (and now change) the picked layer's color.
+                List<BannerPatternLayers.Layer> list = layers();
+                if (selectedLayer >= 0 && selectedLayer < list.size()) {
+                    color = list.get(selectedLayer).color();
+                    icons.clear();
+                }
             }
         }));
         refreshLayers();
@@ -164,12 +199,9 @@ public class BannerScreen extends ItemEditScreen {
         int bw = 70, gap = 4, total = bw * 5 + gap * 4, bx = width / 2 - total / 2, by = height - 50;
         add(StyledButton.of(bx, by, bw, 20, Component.translatable("gui.banner.up"), () -> move(-1)));
         add(StyledButton.of(bx + (bw + gap), by, bw, 20, Component.translatable("gui.banner.down"), () -> move(1)));
-        add(StyledButton.of(bx + (bw + gap) * 2, by, bw, 20, Component.translatable("gui.banner.recolor"), () -> {
-            List<BannerPatternLayers.Layer> list = layers();
-            if (selectedLayer < 0 || selectedLayer >= list.size()) return;
-            list.set(selectedLayer, new BannerPatternLayers.Layer(list.get(selectedLayer).pattern(), color));
-            setLayers(list);
-        })).tooltip(Component.translatable("gui.banner.recolor.tooltip"));
+        add(new infinityitemeditor.gui.widget.StyledCycle<>(bx + (bw + gap) * 2, by, bw, 20, Component.empty(), List.of(false, true), replaceMode,
+                v -> Component.translatable(v ? "gui.banner.mode.replace" : "gui.banner.mode.add"), v -> replaceMode = v))
+                .tooltip(Component.translatable("gui.banner.mode.tooltip"));
         add(StyledButton.of(bx + (bw + gap) * 3, by, bw, 20, Component.translatable("gui.banner.delete"), () -> {
             List<BannerPatternLayers.Layer> list = layers();
             if (selectedLayer < 0 || selectedLayer >= list.size()) return;
@@ -238,6 +270,12 @@ public class BannerScreen extends ItemEditScreen {
             if (GuiUtil.inside(event.x(), event.y(), x, layerSwatchY, SWATCH, SWATCH)) {
                 color = colors[i];
                 icons.clear();
+                // A picked layer takes the color straight away.
+                List<BannerPatternLayers.Layer> list = layers();
+                if (selectedLayer >= 0 && selectedLayer < list.size()) {
+                    list.set(selectedLayer, new BannerPatternLayers.Layer(list.get(selectedLayer).pattern(), color));
+                    setLayers(list);
+                }
                 return true;
             }
             if (GuiUtil.inside(event.x(), event.y(), x, baseSwatchY, SWATCH, SWATCH)) {

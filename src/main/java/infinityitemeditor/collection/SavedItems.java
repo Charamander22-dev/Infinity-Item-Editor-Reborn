@@ -54,16 +54,26 @@ public final class SavedItems {
         return result;
     }
 
-    public static void add(ItemStack stack) {
-        if (stack.isEmpty()) return;
-        ItemStack one = stack.copyWithCount(1);
-        lines().add(ItemData.toSnbt(one));
+    /** Saves the item (count 1); false when it was empty or already saved. */
+    public static boolean add(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        String snbt = ItemData.toSnbt(stack.copyWithCount(1));
+        if (lines().contains(snbt)) return false;
+        lines().add(snbt);
         save();
+        return true;
     }
 
-    public static void remove(ItemStack stack) {
+    public static boolean remove(ItemStack stack) {
+        if (stack.isEmpty()) return false;
         String snbt = ItemData.toSnbt(stack.copyWithCount(1));
-        if (lines().remove(snbt)) save();
+        if (!lines().remove(snbt)) return false;
+        save();
+        return true;
+    }
+
+    public static boolean contains(ItemStack stack) {
+        return !stack.isEmpty() && lines().contains(ItemData.toSnbt(stack.copyWithCount(1)));
     }
 
     private static void save() {

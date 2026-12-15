@@ -158,6 +158,14 @@ public class MainScreen extends ItemEditScreen {
         List<Rarity> rarities = new ArrayList<>(Arrays.asList(Rarity.values()));
         add(new StyledCycle<>(fx, y, fieldW, 20, Component.translatable("gui.main.rarity"), rarities, s.getOrDefault(DataComponents.RARITY, Rarity.COMMON),
                 r -> Component.literal(r.getSerializedName()).withStyle(r.color()), r -> setComponent(DataComponents.RARITY, r)));
+        y += 24;
+
+        add(new StyledToggle(fx, y, fieldW / 2 - 2, 20, Component.translatable("gui.main.namelore"), TooltipFlagsScreen.isNameLoreOnly(s), v -> {
+            apply(ItemStack.validateStrict(TooltipFlagsScreen.withNameLoreOnly(stack(), v)));
+            rebuildWidgets();
+        })).tooltip(Component.translatable("gui.main.namelore.tooltip"));
+        add(StyledButton.of(fx + fieldW / 2 + 2, y, fieldW / 2 - 2, 20, Component.translatable("gui.main.hidelines"), () -> open(new TooltipFlagsScreen(this, session))))
+                .tooltip(Component.translatable("gui.main.hidelines.tooltip"));
 
         addFooter();
 

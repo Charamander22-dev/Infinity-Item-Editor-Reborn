@@ -58,6 +58,15 @@ public abstract class CreativeModeInventoryScreenMixin {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void infinityitemeditor$keySearch(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         if (!ModTabs.isSearchable(selectedTab)) return;
+        // Delete over an item in the Saved Items tab takes it out of the collection.
+        if (selectedTab == ModTabs.saved() && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_DELETE) {
+            var slot = ((AbstractContainerScreenAccessor) (Object) this).infinityitemeditor$hoveredSlot();
+            if (slot != null && slot.hasItem()) {
+                ModTabs.toggleSaved(slot.getItem());
+                cir.setReturnValue(true);
+                return;
+            }
+        }
         ignoreTextInput = false;
         String old = searchBox.getValue();
         if (searchBox.keyPressed(event)) {

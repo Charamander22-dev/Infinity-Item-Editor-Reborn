@@ -215,6 +215,10 @@ public class PlayerAttributesScreen extends ParentScreen {
             showError(Component.translatable("gui.playerattributes.denied").getString());
             return;
         }
+        if (!infinityitemeditor.core.ServerGuard.allowCommand()) {
+            showError(Component.translatable("gui.serverguard.slow").getString());
+            return;
+        }
         String command = "attribute " + minecraft.player.getUUID() + " " + attributeId + " " + rest;
         minecraft.getConnection().sendCommand(command);
         showOk(Component.literal("/" + command));

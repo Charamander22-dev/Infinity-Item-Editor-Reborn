@@ -32,6 +32,7 @@ public final class ClientEvents {
     private static KeyMapping barrierToggle;
     private static KeyMapping offhandSwing;
     private static KeyMapping saveCollection;
+    private static KeyMapping saveItem;
 
     private ClientEvents() {
     }
@@ -43,6 +44,8 @@ public final class ClientEvents {
         offhandSwing = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.offhandswing", InputConstants.UNKNOWN.getValue(), CATEGORY));
         // The original's debug key (H, only in debug builds): unbound here, set it in Controls.
         saveCollection = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.debug", InputConstants.UNKNOWN.getValue(), CATEGORY));
+        // Saves the hovered item (or the held one) to the Saved Items creative tab; again removes it.
+        saveItem = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.saveitem", InputConstants.KEY_K, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientEvents::tick);
         // As in the original, the keys also work while an inventory or container screen is open.
@@ -102,6 +105,9 @@ public final class ClientEvents {
             toggleBarriers(mc);
         } else if (offhandSwing.matches(key)) {
             mc.player.swing(InteractionHand.OFF_HAND, mc.player.getOffhandItem().getAttackAnimation(), true);
+        } else if (saveItem.matches(key)) {
+            var slot = ((infinityitemeditor.mixin.AbstractContainerScreenAccessor) screen).infinityitemeditor$hoveredSlot();
+            infinityitemeditor.tabs.ModTabs.toggleSaved(slot != null && slot.hasItem() ? slot.getItem() : mc.player.getMainHandItem());
         }
     }
 
@@ -125,6 +131,7 @@ public final class ClientEvents {
             // Drain clicks made on the title screen so they don't fire on joining.
             while (editor.consumeClick()) ;
             while (headCollection.consumeClick()) ;
+            while (saveItem.consumeClick()) ;
             return;
         }
         while (editor.consumeClick()) {
@@ -138,6 +145,9 @@ public final class ClientEvents {
         }
         while (offhandSwing.consumeClick()) {
             mc.player.swing(InteractionHand.OFF_HAND, mc.player.getOffhandItem().getAttackAnimation(), true);
+        }
+        while (saveItem.consumeClick()) {
+            if (mc.gui.screen() == null) infinityitemeditor.tabs.ModTabs.toggleSaved(mc.player.getMainHandItem());
         }
         while (saveCollection.consumeClick()) {
             ItemStack held = mc.player.getMainHandItem();
