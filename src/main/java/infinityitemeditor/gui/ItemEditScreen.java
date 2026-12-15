@@ -1,0 +1,187 @@
+package infinityitemeditor.gui;
+
+import com.mojang.serialization.DataResult;
+import infinityitemeditor.core.ItemActions;
+import infinityitemeditor.core.ItemData;
+import infinityitemeditor.gui.screen.ItemInspectorScreen;
+import infinityitemeditor.gui.style.StyleManager;
+import infinityitemeditor.gui.widget.StyledButton;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/** A screen that edits the item of an {@link EditSession}. */
+public abstract class ItemEditScreen extends ParentScreen {
+    protected final EditSession session;
+    /** Where the item preview is drawn; set previewSize to 0 to hide it. */
+    protected int previewX, previewY, previewScale = 2;
+    protected boolean showPreview = true;
+
+    protected ItemEditScreen(Component title, @Nullable Screen parent, EditSession session) {
+        super(title, parent);
+        this.session = session;
+    }
+
+    public EditSession session() {
+        return session;
+    }
+
+    public ItemStack stack() {
+        return session.stack;
+    }
+
+    public void setStack(ItemStack stack) {
+        session.stack = stack;
+        onStackChanged();
+    }
+
+    /** Called after the edited stack changed. Screens that show its data refresh here. */
+    protected void onStackChanged() {
+    }
+
+    /** Sets (or with null, removes) a component, checking the whole item first. */
+    public <T> boolean setComponent(DataComponentType<T> type, @Nullable T value) {
+        ItemStack copy = stack().copy();
+        try {
+            if (value == null) {
+                copy.remove(type);
+            } else {
+                copy.set(type, value);
+            }
+        } catch (RuntimeException e) {
+            showError(e.getMessage());
+            return false;
+        }
+        return apply(ItemStack.validateStrict(copy));
+    }
+
+    /** Takes the result of an edit: the new item, or an error message. */
+    public boolean apply(DataResult<ItemStack> result) {
+        if (result.result().isPresent()) {
+            setStack(result.result().get());
+            return true;
+        }
+        showError(result.error().map(e -> e.message()).orElse("Invalid item"));
+        return false;
+    }
+
+    /** Back, Reset, Save and Drop along the bottom edge. */
+    protected void addFooter() {
+        int w = 60;
+        int total = w * 4 + 12;
+        int x = width / 2 - total / 2;
+        int y = height - 24;
+        add(StyledButton.of(x, y, w, 20, Component.translatable("gui.main.back"), this::onClose));
+        // Reset undoes this editing session; Shift+Reset strips the item bare (same item, count 1,
+        // no components of its own), as the 1.16 Reset did.
+        add(new StyledButton(x + (w + 4), y, w, 20, Component.translatable("gui.main.reset"), input -> {
+            if (input.hasShiftDown()) {
+                session.stack = new ItemStack(stack().getItem());
+            } else {
+                session.reset();
+            }
+            onStackChanged();
+            rebuildWidgets();
+        })).tooltip(Component.translatable("gui.main.reset.tooltip"));
+        // Outside creative and singleplayer the game would refuse the item: the buttons are off,
+        // as in 1.16. A nested session saves into its parent item, which always works.
+        boolean canPlace = ItemActions.canEdit();
+        StyledButton save = add(StyledButton.of(x + (w + 4) * 2, y, w, 20, Component.translatable("gui.main.save"), () -> {
+            session.save();
+            showOk(Component.translatable("gui.main.saved"));
+        })).active(session.isNested() || canPlace);
+        if (!save.active) save.tooltip(Component.translatable("gui.main.needcreative"));
+        StyledButton drop = add(new StyledButton(x + (w + 4) * 3, y, w, 20, Component.translatable("gui.main.drop"), input -> {
+            if (input.hasShiftDown()) {
+                ItemActions.copyGiveCommand(stack());
+                showOk(Component.translatable("gui.main.copied"));
+            } else if (ItemActions.drop(stack())) {
+                showOk(Component.translatable("gui.main.dropped"));
+            }
+        }));
+        drop.tooltip(Component.translatable("gui.main.copyclipboard"));
+        drop.active(canPlace);
+        if (!canPlace) drop.tooltip(Component.translatable("gui.main.needcreative"));
+    }
+
+    @Override
+    protected void extractContentAbove(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        if (showPreview && !stack().isEmpty()) {
+            int size = 16 * previewScale;
+            boolean hovered = GuiUtil.inside(mouseX, mouseY, previewX, previewY, size, size);
+            StyleManager.get().slot(g, previewX - 2, previewY - 2, size + 4, hovered);
+            if (hovered) {
+                // Spins while hovered, as the 1.16 preview did (a turn about the vertical axis,
+                // drawn as a horizontal squash since the GUI is flat).
+                float turn = (float) Math.cos(net.minecraft.util.Util.getMillis() / 400.0);
+                g.pose().pushMatrix();
+                g.pose().translate(previewX + size / 2f, previewY);
+                g.pose().scale(previewScale * (Math.abs(turn) < 0.05f ? 0.05f : turn), previewScale);
+                g.item(stack(), -8, 0);
+                g.pose().popMatrix();
+            } else {
+                GuiUtil.bigItem(g, stack(), previewX, previewY, previewScale);
+            }
+            if (stack().getCount() > 1) {
+                g.text(font, Integer.toString(stack().getCount()), previewX + size - font.width(Integer.toString(stack().getCount())), previewY + size - 8, 0xFFFFFFFF, true);
+            }
+            if (hovered) {
+                g.setTooltipForNextFrame(font, stack(), mouseX, mouseY);
+            }
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (showPreview && !stack().isEmpty()) {
+            int size = 16 * previewScale;
+            if (GuiUtil.inside(event.x(), event.y(), previewX, previewY, size, size) && !(this instanceof ItemInspectorScreen)) {
+                open(new ItemInspectorScreen(this, session));
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    /** The item's tooltip as the player sees it (with F3+H advanced lines when advanced). */
+    protected java.util.List<net.minecraft.util.FormattedCharSequence> tooltipLines(int width, boolean advanced) {
+        java.util.List<net.minecraft.util.FormattedCharSequence> out = new java.util.ArrayList<>();
+        try {
+            var flag = advanced ? net.minecraft.world.item.TooltipFlag.ADVANCED : net.minecraft.world.item.TooltipFlag.NORMAL;
+            for (Component line : stack().getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(minecraft.level), minecraft.player, flag)) {
+                out.addAll(font.split(line, width));
+            }
+        } catch (RuntimeException e) {
+            out.add(Component.literal("Tooltip failed: " + e.getMessage()).withStyle(net.minecraft.ChatFormatting.RED).getVisualOrderText());
+        }
+        return out;
+    }
+
+    /** A panel with the live tooltip, cut to the height; a hidden tooltip shows a note. */
+    protected void drawTooltipPane(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        StyleManager.get().panel(g, x, y, w, h);
+        if (stack().getOrDefault(net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY,
+                net.minecraft.world.item.component.TooltipDisplay.DEFAULT).hideTooltip()) {
+            g.text(font, Component.translatable("gui.tooltippane.hidden"), x + 4, y + 4, StyleManager.get().mutedColor());
+            return;
+        }
+        int ly = y + 4;
+        for (var line : tooltipLines(w - 8, false)) {
+            if (ly + 9 > y + h - 2) {
+                g.text(font, "...", x + 4, ly - 1, StyleManager.get().mutedColor());
+                break;
+            }
+            g.text(font, line, x + 4, ly, 0xFFFFFFFF);
+            ly += 10;
+        }
+    }
+
+    /** The current SNBT of a component, or "" when the item does not have it. */
+    protected String componentSnbt(DataComponentType<?> type) {
+        return ItemData.componentSnbt(stack(), type).orElse("");
+    }
+}

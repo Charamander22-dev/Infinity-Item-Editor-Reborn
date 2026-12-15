@@ -1,0 +1,138 @@
+package infinityitemeditor.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import infinityitemeditor.InfinityItemEditor;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * Client config, stored as JSON in config/infinityitemeditor.json.
+ * Every field has a default, so a missing or broken file never stops the game.
+ */
+public class Config {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    public static final String DEFAULT_HEAD_API_BASE = "https://minecraft-heads.com";
+    /** No key ships with the mod: each player puts their own minecraft-heads.com key in the config. */
+    public static final String DEFAULT_HEAD_API_KEY = "";
+    public static final String DEFAULT_HEAD_APP_UUID = "538e97d7-c0bc-4960-a26f-38fc465e97e5";
+    private static Config instance = new Config();
+
+    // Creative tabs
+    public boolean headTabsEnabled = false;
+    public boolean nearbyBlocksTabEnabled = true;
+    public int nearbyBlocksTabRadius = 16;
+    public boolean loadedBlockEntitiesTabEnabled = true;
+    public boolean savedItemsTabEnabled = true;
+    public boolean hiddenItemsTabEnabled = true;
+    public boolean presetsTabEnabled = true;
+    public boolean armorTrimsTabEnabled = true;
+    /** The original's "Update Aquatic" and "Village & Pillage" item tabs. */
+    public boolean updateTabsEnabled = true;
+    /**
+     * Blocks found more than a stack's worth of times get more than one stack. Vanilla tabs
+     * cannot hold two identical stacks, so each extra stack carries a small custom_data marker
+     * ("infinityitemeditor_stack").
+     */
+    public boolean nearbyBlocksTabMultipleStacks = false;
+
+    // Features
+    public boolean anyItemInArmorSlots = true;
+    public boolean containerTooltipPreview = true;
+    public boolean shulkerColorInPreview = true;
+    /** The section sign can be typed in text fields (the original's chat character mixin). */
+    public boolean allowSectionSign = true;
+    /** A section sign that starts no valid code is drawn (the original's TextProcessingMixin). */
+    public boolean showSectionSigns = true;
+    /** Formatting codes are never stripped from text (the original's TextFormattingMixin). */
+    public boolean keepFormattingCodes = true;
+    /** Color code palette on sign, book, world name and server name screens. */
+    public boolean colorHelperOnVanillaScreens = true;
+    /** Rainbow banner patterns on shields named "Spectrum", "Creative" or "Chroma". */
+    public boolean spectrumShieldEnabled = true;
+    /** Minecraft Heads API v2 server. The mod keeps its cache if the service is unreachable. */
+    public String headApiBase = DEFAULT_HEAD_API_BASE;
+    /** Your personal key from minecraft-heads.com (sent as the api-key header). */
+    public String headApiKey = DEFAULT_HEAD_API_KEY;
+    /** The UUID of the app registered on minecraft-heads.com, sent as app_uuid. */
+    public String headAppUuid = DEFAULT_HEAD_APP_UUID;
+    /** Barriers and other markers shown as when holding one. Toggled with the barrier key. */
+    public boolean barriersVisible = false;
+    /** Nameplates from infinityitemeditor-data/players/&lt;uuid&gt;.json under player names. */
+    public boolean playerNameplatesEnabled = true;
+    /** Hides a chat message that is identical to the one before it (the original's chat handler). */
+    public boolean dedupeChat = false;
+    /** Tooltips use the editor style's colors when a non-vanilla style is active. */
+    public boolean styledTooltips = true;
+    /** Player head items spin slowly (the original's HeadRenderer, revived). */
+    public boolean spinningPlayerHeads = true;
+    /** Capes from infinityitemeditor-data/players/&lt;uuid&gt;.json (the original's PlayerLayer, revived). */
+    public boolean playerCapesEnabled = true;
+
+    /**
+     * Hides the main editor's entries that the item does not normally use, as the 1.16 editor
+     * did. Off by default: they are dimmed instead, since any data can go on any item.
+     */
+    public boolean hideInapplicableEditors = false;
+    /** The live NBT / tooltip pane under the main editor's left column. */
+    public boolean mainLivePane = true;
+
+    // Internal - remembered UI state
+    public int mainLeftTab = 0;
+    public int mainRightTab = 0;
+    public int activeStyle = 0;
+
+    public static Config get() {
+        return instance;
+    }
+
+    private static Path path() {
+        return FabricLoader.getInstance().getConfigDir().resolve(InfinityItemEditor.MODID + ".json");
+    }
+
+    public static void load() {
+        Path path = path();
+        if (Files.exists(path)) {
+            try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+                Config loaded = GSON.fromJson(reader, Config.class);
+                if (loaded != null) instance = loaded;
+            } catch (Exception e) {
+                InfinityItemEditor.LOGGER.warn("Could not read config {}, using defaults", path, e);
+            }
+        }
+        instance.sanitize();
+        save();
+    }
+
+    public static void save() {
+        Path path = path();
+        try {
+            Files.createDirectories(path.getParent());
+            try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
+                GSON.toJson(instance, writer);
+            }
+        } catch (IOException e) {
+            InfinityItemEditor.LOGGER.warn("Could not save config {}", path, e);
+        }
+    }
+
+    private void sanitize() {
+        nearbyBlocksTabRadius = Math.max(1, Math.min(128, nearbyBlocksTabRadius));
+        mainLeftTab = Math.max(0, Math.min(2, mainLeftTab));
+        mainRightTab = Math.max(0, Math.min(2, mainRightTab));
+        activeStyle = Math.max(0, activeStyle);
+        if (headApiBase == null || headApiBase.isBlank()) headApiBase = DEFAULT_HEAD_API_BASE;
+        while (headApiBase.endsWith("/")) headApiBase = headApiBase.substring(0, headApiBase.length() - 1);
+        if (headApiKey == null) headApiKey = DEFAULT_HEAD_API_KEY;
+        // Configs written before the UUID was known saved it empty: fill in the default.
+        if (headAppUuid == null || headAppUuid.isBlank()) headAppUuid = DEFAULT_HEAD_APP_UUID;
+        headApiKey = headApiKey.trim();
+        headAppUuid = headAppUuid.trim();
+    }
+}

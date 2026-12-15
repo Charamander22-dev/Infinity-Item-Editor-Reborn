@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "infinityitemeditor:block/barrier",
+    "particle": "minecraft:item/barrier"
+  }
+}

@@ -1,0 +1,69 @@
+# Infinity Item Editor Reborn
+
+An in-game item, data component and NBT editor for **Minecraft 26.3 (Fabric)**: a port of
+[Ruukas97's Infinity Item Editor / Creative Editor](https://github.com/Ruukas97/Creative-Editor) (Forge 1.16.5),
+rebuilt for the modern data component system.
+
+Press **U** with an item in hand to open the editor, **V** for the head collection, **B** to show barriers and markers (all can be changed in Controls).
+
+## Features
+
+- **Main editor:** name with color and format codes, item ID, count, damage, unbreakable, glint and rarity, with live NBT and tooltip panes.
+- **Abilities:** every data component of the game in plain words, grouped by category: make any item edible, a totem, a glider, a weapon, a tool, a shield, fuel, a music disc… with one switch.
+- **Friendly forms for every component:** toggles, dropdowns, sliders and pickers for IDs, tags, loot tables and dimensions instead of raw text. The raw SNBT editor is still there behind its button.
+- **Enchantments:** any enchantment at any level, on any item.
+- **Attributes:** any attribute, amount, operation and slot. Filters show which attributes affect players and which only affect mobs.
+- **Player Attributes:** edit your own base values and modifiers. Changes go through the server's `/attribute` command, so they work wherever you're allowed to run it.
+- **Potions, stew and entity effects.**
+- **Armor trims, dye, banners and shields (with a pattern editor), fireworks** (with a live 3D preview and sound).
+- **Spawn eggs and entities:** a mob picker, name, flags, health, max health, scale, effects, equipment, variants and full entity data.
+- **Armor stand editor:** pose and equipment.
+- **Books, lore, tooltip flags and styles, containers, block state, block entity data, can-place-on and can-break.**
+- **Tools:**
+  - a head collection (Minecraft Heads API v2)
+  - an item spawner
+  - a tag explorer
+  - an NBT tree and windowed NBT editor
+  - external NBT files
+  - saved items
+  - copy and paste SNBT or `/give` commands
+- **Creative tabs:** nearby blocks, loaded block entities, saved items, hidden items, presets, armor trims, and the old "Update Aquatic" and "Village & Pillage" tabs.
+- **Extras:**
+  - container contents previewed in tooltips
+  - a barrier and marker visibility toggle (**B**)
+  - colour codes in signs, books and world names
+  - rainbow "Spectrum" shields
+  - nameplates and capes
+
+## Install
+
+1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for Minecraft 26.3, and [Fabric API](https://modrinth.com/mod/fabric-api).
+2. Put the jar from the [releases](https://github.com/xAstroBoy/Infinity-Item-Editor-Reborn/releases) into your `mods` folder.
+
+It needs Java 25 and runs client-side only.
+
+### Head collection (optional)
+
+The head collection downloads from [minecraft-heads.com](https://minecraft-heads.com). No key ships with the mod.
+
+1. Get your own API key there.
+2. Start the game once, so the config file gets created.
+3. Put the key in `config/infinityitemeditor.json`:
+
+```json
+"headApiKey": "your key here"
+```
+
+Once a category is downloaded it's cached, so it keeps working offline.
+
+## Building
+
+```sh
+./gradlew build
+```
+
+The jar ends up in `build/libs/`.
+
+## License
+
+GPL-3.0, like the original. Original mod by [Ruukas](https://github.com/Ruukas97); Fabric 26.3 port by [xAstroBoy](https://github.com/xAstroBoy).

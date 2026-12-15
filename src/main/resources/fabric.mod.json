@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"id": "infinityitemeditor",
+	"version": "${version}",
+	"name": "Infinity Item Editor",
+	"description": "In-game item, NBT/data component and armor stand editor.",
+	"authors": [
+		"Ruukas",
+		"xAstroBoy"
+	],
+	"contact": {
+		"homepage": "https://github.com/xAstroBoy/Infinity-Item-Editor-Reborn",
+		"sources": "https://github.com/xAstroBoy/Infinity-Item-Editor-Reborn",
+		"issues": "https://github.com/xAstroBoy/Infinity-Item-Editor-Reborn/issues"
+	},
+	"license": "GPL-3.0",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"infinityitemeditor.InfinityItemEditor"
+		]
+	},
+	"mixins": [
+		"infinityitemeditor.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

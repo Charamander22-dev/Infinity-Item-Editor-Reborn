@@ -1,0 +1,23 @@
+{
+	"required": true,
+	"package": "infinityitemeditor.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ArmorSlotMixin",
+		"AvatarRendererMixin",
+		"BannerRendererMixin",
+		"BarrierBlockMixin",
+		"ChatFormattingMixin",
+		"CreativeModeInventoryScreenMixin",
+		"ItemContainerContentsMixin",
+		"ItemStackMixin",
+		"PlayerHeadSpecialRendererMixin",
+		"ShieldSpecialRendererMixin",
+		"StringDecomposerMixin",
+		"StringUtilMixin",
+		"TooltipRenderUtilMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

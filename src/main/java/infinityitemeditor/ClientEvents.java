@@ -1,0 +1,154 @@
+package infinityitemeditor;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import infinityitemeditor.config.Config;
+import infinityitemeditor.core.ItemActions;
+import infinityitemeditor.gui.screen.HeadCollectionScreen;
+import infinityitemeditor.gui.screen.MainScreen;
+import infinityitemeditor.tooltip.ClientContainerPreview;
+import infinityitemeditor.tooltip.ContainerPreview;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/** Key bindings and game events. */
+public final class ClientEvents {
+    private static final KeyMapping.Category CATEGORY =
+            KeyMapping.Category.register(Identifier.fromNamespaceAndPath(InfinityItemEditor.MODID, "main"));
+
+    private static KeyMapping editor;
+    private static KeyMapping headCollection;
+    private static KeyMapping barrierToggle;
+    private static KeyMapping offhandSwing;
+    private static KeyMapping saveCollection;
+
+    private ClientEvents() {
+    }
+
+    public static void register() {
+        editor = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.editor", InputConstants.KEY_U, CATEGORY));
+        headCollection = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.headcollection", InputConstants.KEY_V, CATEGORY));
+        barrierToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.barriertoggle", InputConstants.KEY_B, CATEGORY));
+        offhandSwing = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.offhandswing", InputConstants.UNKNOWN.getValue(), CATEGORY));
+        // The original's debug key (H, only in debug builds): unbound here, set it in Controls.
+        saveCollection = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.debug", InputConstants.UNKNOWN.getValue(), CATEGORY));
+
+        ClientTickEvents.END_CLIENT_TICK.register(ClientEvents::tick);
+        // As in the original, the keys also work while an inventory or container screen is open.
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+            if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)) return;
+            net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.afterKeyPress(screen).register((s, key) -> containerKey(mc, s, key));
+        });
+        infinityitemeditor.gui.VanillaColorHelper.register();
+
+        // The original's chat handler: a message identical to the previous one is not shown again.
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->
+                overlay || allowChat(message));
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) ->
+                allowChat(message));
+
+        ClientTooltipComponentCallback.EVENT.register(data ->
+                data instanceof ContainerPreview preview ? new ClientContainerPreview(preview) : null);
+
+        // Shift + right-click a player while holding a player head: the head gets that player's skin.
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (!level.isClientSide() || hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
+                    || !(entity instanceof Player target)) {
+                return InteractionResult.PASS;
+            }
+            ItemStack held = player.getMainHandItem();
+            if (!held.is(Items.PLAYER_HEAD) || !ItemActions.canEdit()) return InteractionResult.PASS;
+            ItemStack head = held.copy();
+            head.set(DataComponents.PROFILE, target.getProfile());
+            if (ItemActions.saveToHand(head)) {
+                player.sendOverlayMessage(Component.translatable("gui.head.fromplayer", target.getName()));
+                return InteractionResult.SUCCESS;
+            }
+            return InteractionResult.PASS;
+        });
+    }
+
+    private static String lastMessage;
+
+    private static boolean allowChat(Component message) {
+        if (!Config.get().dedupeChat) return true;
+        String text = message.getString();
+        if (text.equals(lastMessage)) return false;
+        lastMessage = text;
+        return true;
+    }
+
+    private static void containerKey(Minecraft mc, net.minecraft.client.gui.screens.Screen screen, net.minecraft.client.input.KeyEvent key) {
+        if (mc.player == null || mc.gui.screen() != screen) return;
+        // Typing in a text box (such as the creative search) must not open anything.
+        if (screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox) return;
+        if (screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen creative && creative.isInputCaptured()) return;
+        if (editor.matches(key)) {
+            mc.gui.setScreen(MainScreen.forHand(screen));
+        } else if (headCollection.matches(key)) {
+            mc.gui.setScreen(new HeadCollectionScreen(screen));
+        } else if (barrierToggle.matches(key)) {
+            toggleBarriers(mc);
+        } else if (offhandSwing.matches(key)) {
+            mc.player.swing(InteractionHand.OFF_HAND, mc.player.getOffhandItem().getAttackAnimation(), true);
+        }
+    }
+
+    public static void toggleBarriers(Minecraft mc) {
+        Config config = Config.get();
+        config.barriersVisible = !config.barriersVisible;
+        Config.save();
+        // Re-mesh every section in view, in place: the old geometry stays drawn until each new
+        // mesh is ready, so no chunk blinks out (a full invalidate made them vanish and reload).
+        if (mc.level != null) {
+            int r = mc.options.getEffectiveRenderDistance() + 1;
+            net.minecraft.core.SectionPos at = net.minecraft.core.SectionPos.of(mc.player.blockPosition());
+            mc.level.setSectionRangeDirty(at.x() - r, mc.level.getMinSectionY(), at.z() - r,
+                    at.x() + r, mc.level.getMaxSectionY(), at.z() + r);
+        }
+        mc.player.sendOverlayMessage(Component.translatable(config.barriersVisible ? "gui.barriers.shown" : "gui.barriers.hidden"));
+    }
+
+    private static void tick(Minecraft mc) {
+        if (mc.player == null) {
+            // Drain clicks made on the title screen so they don't fire on joining.
+            while (editor.consumeClick()) ;
+            while (headCollection.consumeClick()) ;
+            return;
+        }
+        while (editor.consumeClick()) {
+            if (mc.gui.screen() == null) mc.gui.setScreen(MainScreen.forHand(null));
+        }
+        while (headCollection.consumeClick()) {
+            if (mc.gui.screen() == null) mc.gui.setScreen(new HeadCollectionScreen(null));
+        }
+        while (barrierToggle.consumeClick()) {
+            toggleBarriers(mc);
+        }
+        while (offhandSwing.consumeClick()) {
+            mc.player.swing(InteractionHand.OFF_HAND, mc.player.getOffhandItem().getAttackAnimation(), true);
+        }
+        while (saveCollection.consumeClick()) {
+            ItemStack held = mc.player.getMainHandItem();
+            var contents = held.get(DataComponents.CONTAINER);
+            if (contents == null || contents.nonEmptyItemCopyStream().findAny().isEmpty()) {
+                mc.player.sendOverlayMessage(Component.translatable("gui.collection.needcontainer"));
+                continue;
+            }
+            boolean saved = infinityitemeditor.collection.LegacyCollections.save(held.getHoverName().getString(),
+                    contents.nonEmptyItemCopyStream().toList());
+            mc.player.sendOverlayMessage(Component.translatable(saved ? "gui.collection.added" : "gui.collection.failed"));
+        }
+    }
+}

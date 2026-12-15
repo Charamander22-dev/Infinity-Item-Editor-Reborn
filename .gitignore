@@ -1,0 +1,31 @@
+# Gradle / Loom
+.gradle/
+build/
+out/
+bin/
+classes/
+
+# Dev and test game folders
+run/
+run-smoke/
+
+# Decompiled Minecraft source (Mojang's code: never publish)
+.mcsrc/
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local secrets
+*.apikey
+apikey*.txt
