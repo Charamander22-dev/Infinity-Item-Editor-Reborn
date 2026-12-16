@@ -68,12 +68,14 @@ public class Config {
     public String headApiKey = DEFAULT_HEAD_API_KEY;
     /** The UUID of the app registered on minecraft-heads.com, sent as app_uuid. */
     public String headAppUuid = DEFAULT_HEAD_APP_UUID;
-    /** Barriers and other markers shown as when holding one. Toggled with the barrier key. */
+    /** Barriers, light blocks and structure voids drawn as solid blocks. Toggled with the barrier key. */
     public boolean barriersVisible = false;
     /** Nameplates from infinityitemeditor-data/players/&lt;uuid&gt;.json under player names. */
     public boolean playerNameplatesEnabled = true;
     /** Hides a chat message that is identical to the one before it (the original's chat handler). */
     public boolean dedupeChat = false;
+    /** Scrambled (obfuscated, §k) text in chat is shown plainly. Toggled with the chat reveal key. */
+    public boolean chatRevealObfuscated = false;
     /** Tooltips use the editor style's colors when a non-vanilla style is active. */
     public boolean styledTooltips = true;
     /** Player head items spin slowly (the original's HeadRenderer, revived). */

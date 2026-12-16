@@ -36,6 +36,7 @@ public final class ClientEvents {
     private static KeyMapping pickData;
     private static KeyMapping makeKey;
     private static KeyMapping copyInventory;
+    private static KeyMapping revealObfuscated;
 
     private ClientEvents() {
     }
@@ -55,6 +56,8 @@ public final class ClientEvents {
         makeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.makekey", InputConstants.KEY_J, CATEGORY));
         // Copies the looked-at player's (or mob's) items into shulker boxes; full inventory with op.
         copyInventory = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.copyinventory", InputConstants.KEY_O, CATEGORY));
+        // Shows scrambled (obfuscated, §k) chat text as plain text; again scrambles it back.
+        revealObfuscated = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.chatreveal", InputConstants.KEY_I, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientEvents::tick);
         // As in the original, the keys also work while an inventory or container screen is open.
@@ -65,10 +68,13 @@ public final class ClientEvents {
         infinityitemeditor.gui.VanillaColorHelper.register();
         infinityitemeditor.gui.ChatItemGrab.register();
         infinityitemeditor.gui.ContainerPeek.register();
+        infinityitemeditor.render.MobHeldItems.register();
 
         // The original's chat handler: a message identical to the previous one is not shown again.
-        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->
-                overlay || allowChat(message));
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
+            if (!overlay) infinityitemeditor.core.CursedItemLog.message(message);
+            return overlay || allowChat(message);
+        });
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) ->
                 allowChat(message));
 
@@ -147,8 +153,13 @@ public final class ClientEvents {
         switch (mc.hitResult) {
             case net.minecraft.world.phys.BlockHitResult block when block.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ->
                     mc.gameMode.handlePickItemFromBlock(block.getBlockPos(), true);
-            case net.minecraft.world.phys.EntityHitResult entity ->
+            case net.minecraft.world.phys.EntityHitResult entity -> {
+                // Vanilla copies data only for player-like entities: a mob gives a plain egg. With
+                // op the server is asked for the mob's data, and the egg is built from it.
+                if (!infinityitemeditor.core.EntityEggs.pick(mc, entity.getEntity())) {
                     mc.gameMode.handlePickItemFromEntity(entity.getEntity(), true);
+                }
+            }
             default -> {
             }
         }
@@ -163,10 +174,18 @@ public final class ClientEvents {
             while (pickData.consumeClick()) ;
             while (makeKey.consumeClick()) ;
             while (copyInventory.consumeClick()) ;
+            while (revealObfuscated.consumeClick()) ;
             return;
         }
         while (copyInventory.consumeClick()) {
             if (mc.gui.screen() == null) infinityitemeditor.core.InventoryCopy.copy(mc);
+        }
+        while (revealObfuscated.consumeClick()) {
+            if (mc.gui.screen() != null) continue;
+            Config config = Config.get();
+            config.chatRevealObfuscated = !config.chatRevealObfuscated;
+            Config.save();
+            mc.player.sendOverlayMessage(Component.translatable(config.chatRevealObfuscated ? "gui.chatreveal.on" : "gui.chatreveal.off"));
         }
         while (makeKey.consumeClick()) {
             if (mc.gui.screen() != null) continue;

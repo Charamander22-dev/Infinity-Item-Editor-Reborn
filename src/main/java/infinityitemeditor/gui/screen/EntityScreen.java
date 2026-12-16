@@ -171,7 +171,7 @@ public class EntityScreen extends ItemEditScreen {
         y += 24;
 
         add(StyledButton.of(x, y, third, 20, Component.translatable("gui.entity.effects"), () -> open(EffectScreen.forEntity(this, session))));
-        add(StyledButton.of(x + third + 4, y, third, 20, Component.translatable("gui.armorstandequipment"), () -> open(new ArmorStandEquipScreen(this, session))));
+        add(StyledButton.of(x + third + 4, y, third, 20, Component.translatable(type() == EntityTypes.ARMOR_STAND ? "gui.armorstandequipment" : "gui.equipment"), () -> open(new ArmorStandEquipScreen(this, session))));
         add(StyledButton.of(x + 2 * third + 8, y, third, 20, Component.translatable("gui.entitydata"),
                 () -> open(new ComponentFormScreen(this, session, DataComponents.ENTITY_DATA))));
         y += 22;

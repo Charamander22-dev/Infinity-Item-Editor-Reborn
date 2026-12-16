@@ -20,6 +20,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
@@ -49,7 +50,7 @@ public class ArmorStandEquipScreen extends ItemEditScreen {
 
     private final List<SlotPos> slots = new ArrayList<>();
     private ItemStack carried = ItemStack.EMPTY;
-    private @Nullable ArmorStand stand;
+    private @Nullable LivingEntity stand;
     private int left, top;
 
     public ArmorStandEquipScreen(@Nullable Screen parent, EditSession session) {
@@ -99,9 +100,12 @@ public class ArmorStandEquipScreen extends ItemEditScreen {
             return;
         }
         try {
-            ArmorStand s = new ArmorStand(EntityTypes.ARMOR_STAND, minecraft.level);
+            // The mob the item spawns (an armor stand for armor stand items), wearing its equipment.
+            EntityType<?> type = ItemData.entityType(stack(), EntityTypes.ARMOR_STAND);
+            net.minecraft.world.entity.Entity created = type.create(minecraft.level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
+            LivingEntity s = created instanceof LivingEntity living ? living : new ArmorStand(EntityTypes.ARMOR_STAND, minecraft.level);
             TypedEntityData<EntityType<?>> data = stack().get(DataComponents.ENTITY_DATA);
-            if (data != null) data.loadInto(s);
+            if (data != null && data.type() == type) data.loadInto(s);
             // Never added to the level, so it needs an ID for rendering its held items.
             s.setId(-1_000_002);
             s.setInvisible(false);
@@ -114,6 +118,28 @@ public class ArmorStandEquipScreen extends ItemEditScreen {
         }
     }
 
+    /** True when no equipment slot drops on death (drop_chances all 0). */
+    private boolean neverDrops() {
+        CompoundTag chances = data().getCompoundOrEmpty("drop_chances");
+        if (chances.isEmpty()) return false;
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (chances.getFloatOr(slot.getSerializedName(), 0.085f) > 0f) return false;
+        }
+        return true;
+    }
+
+    private void setNeverDrops(boolean never) {
+        CompoundTag tag = data();
+        if (never) {
+            CompoundTag chances = new CompoundTag();
+            for (EquipmentSlot slot : EquipmentSlot.values()) chances.putFloat(slot.getSerializedName(), 0f);
+            tag.put("drop_chances", chances);
+        } else {
+            tag.remove("drop_chances");
+        }
+        apply(ItemData.withEntityData(stack(), ItemData.entityType(stack(), EntityTypes.ARMOR_STAND), tag));
+    }
+
     // ---------------------------------------------------------------- screen
 
     @Override
@@ -121,6 +147,12 @@ public class ArmorStandEquipScreen extends ItemEditScreen {
         left = (width - IMAGE_W) / 2;
         top = (height - IMAGE_H) / 2;
         updateStand();
+        // Mobs drop their gear (8.5% a slot) when they die; this keeps it on them for good.
+        if (ItemData.entityType(stack(), EntityTypes.ARMOR_STAND) != EntityTypes.ARMOR_STAND) {
+            add(new infinityitemeditor.gui.widget.StyledToggle(left, top + IMAGE_H + 4, IMAGE_W, 20,
+                    Component.translatable("gui.equipment.neverdrop"), neverDrops(), this::setNeverDrops))
+                    .tooltip(Component.translatable("gui.equipment.neverdrop.tooltip"));
+        }
         addFooter();
     }
 

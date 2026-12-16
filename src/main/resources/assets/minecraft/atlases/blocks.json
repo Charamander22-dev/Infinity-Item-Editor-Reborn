@@ -1,0 +1,21 @@
+{
+  "sources": [
+    {"type": "minecraft:single", "resource": "minecraft:item/structure_void"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_00"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_01"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_02"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_03"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_04"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_05"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_06"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_07"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_08"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_09"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_10"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_11"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_12"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_13"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_14"},
+    {"type": "minecraft:single", "resource": "minecraft:item/light_15"}
+  ]
+}
