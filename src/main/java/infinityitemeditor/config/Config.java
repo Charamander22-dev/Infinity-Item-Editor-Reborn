@@ -31,6 +31,8 @@ public class Config {
     public boolean loadedBlockEntitiesTabEnabled = true;
     /** Items of nearby players: what they hold and wear, or (with op) their whole inventory. */
     public boolean nearbyPlayersTabEnabled = true;
+    /** Shows a looked-at container's items under the crosshair (asks the server; needs op). */
+    public boolean containerPeekEnabled = true;
     /** Every mob variant as a bucket or spawn egg (blue axolotls, cat breeds, named tropical fish...). */
     public boolean variantsTabEnabled = true;
     public boolean savedItemsTabEnabled = true;

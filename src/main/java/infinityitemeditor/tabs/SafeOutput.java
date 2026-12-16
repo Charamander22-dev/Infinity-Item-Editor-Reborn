@@ -9,7 +9,7 @@ import java.util.Set;
 
 /**
  * Wraps a tab's output so that a bad stack can never break the creative inventory (or
- * mods that read every tab, such as JEI): empty stacks are skipped, counts are set to 1,
+ * mods that read every tab, such as JEI): empty stacks are skipped, counts are kept within the max stack size,
  * duplicates are dropped, and an exception from one item only skips that item.
  */
 final class SafeOutput {
@@ -27,7 +27,10 @@ final class SafeOutput {
         accept(stack, 1);
     }
 
-    /** Adds the stack with a count, clamped to 1..its max stack size. */
+    /**
+     * Adds the stack with the given count, kept between 1 and the item's max stack size
+     * (ItemDisplayBuilderMixin lets the tab accept more than one).
+     */
     void accept(ItemStack stack, int count) {
         if (stack == null || stack.isEmpty()) return;
         try {

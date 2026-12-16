@@ -183,6 +183,12 @@ public final class McCompat {
         return widget != null ? widget.slot() : null;
     }
 
+    /** Draws on the HUD, over the crosshair. */
+    public static void addHud(Identifier id, HudDraw draw) {
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementAfter(
+                net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR, id, draw::draw);
+    }
+
     /** The bucket that holds the fluid. */
     public static Item bucket(Fluid fluid) {
         Item item = BuiltInRegistries.ITEM.getValue(fluid.getBucket());

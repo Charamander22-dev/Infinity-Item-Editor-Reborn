@@ -107,6 +107,11 @@ public final class InventoryCopy {
         return FETCHED.get(player);
     }
 
+    /** True while a fetch round is waiting on the server (the query handler keeps one callback). */
+    public static boolean busy() {
+        return !QUEUE.isEmpty() && System.currentTimeMillis() - inFlightSince < 3000;
+    }
+
     public static boolean canFetch(Minecraft mc) {
         return mc.player != null && mc.getConnection() != null
                 && mc.player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);

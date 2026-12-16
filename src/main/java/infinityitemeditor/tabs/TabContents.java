@@ -110,7 +110,21 @@ final class TabContents {
             {"armor_stand", "{id:\"minecraft:armor_stand\",Invisible:1b}", "&7Invisible Armor Stand"},
             {"armor_stand", "{id:\"minecraft:armor_stand\",Small:1b,ShowArms:1b}", "&7Small Armor Stand"},
             {"armor_stand", "{id:\"minecraft:armor_stand\",Marker:1b,Invisible:1b}", "&7Marker Armor Stand"},
+            // Blocks with no item: a falling block that lands where the egg is used and places it.
+            {"ghast_spawn_egg", portal("nether_portal", "{axis:\"x\"}"), "&5Nether Portal &7(X axis)"},
+            {"ghast_spawn_egg", portal("nether_portal", "{axis:\"z\"}"), "&5Nether Portal &7(Z axis)"},
+            {"ender_dragon_spawn_egg", portal("end_portal", "{}"), "&3End Portal"},
+            {"ender_dragon_spawn_egg", portal("end_gateway", "{}"), "&3End Gateway"},
+            {"blaze_spawn_egg", portal("fire", "{}"), "&6Fire"},
+            {"blaze_spawn_egg", portal("soul_fire", "{}"), "&bSoul Fire"},
+            {"drowned_spawn_egg", portal("bubble_column", "{drag:\"true\"}"), "&9Bubble Column &7(down)"},
+            {"drowned_spawn_egg", portal("bubble_column", "{drag:\"false\"}"), "&9Bubble Column &7(up)"},
     };
+
+    private static String portal(String block, String properties) {
+        return "{id:\"minecraft:falling_block\",Time:1,DropItem:0b,HurtEntities:0b,"
+                + "BlockState:{Name:\"minecraft:" + block + "\",Properties:" + properties + "}}";
+    }
 
     /** {block, loot table}: suspicious blocks as they generate in each structure. */
     private static final String[][] SUSPICIOUS = {
@@ -365,25 +379,11 @@ final class TabContents {
             }
         }
         for (ItemStack stack : dataStacks) out.accept(stack, stack.getCount());
-        boolean multiple = Config.get().nearbyBlocksTabMultipleStacks;
+        // Plain vanilla items (no marker data), rarest first, each as a stack of how many were
+        // found nearby (up to the item's max stack size).
         counts.entrySet().stream()
                 .sorted(Map.Entry.comparingByValue())
-                .forEach(e -> {
-                    ItemStack base = new ItemStack(e.getKey());
-                    int max = Math.max(1, base.getMaxStackSize());
-                    int total = e.getValue();
-                    out.accept(base, Math.min(total, max));
-                    if (!multiple) return;
-                    // Further full or partial stacks; each needs a marker to differ from the first.
-                    int n = 1;
-                    for (int left = total - max; left > 0 && n < 64; left -= max, n++) {
-                        ItemStack extra = new ItemStack(e.getKey());
-                        CompoundTag marker = new CompoundTag();
-                        marker.putInt("infinityitemeditor_stack", n);
-                        extra.set(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(marker));
-                        out.accept(extra, Math.min(left, max));
-                    }
-                });
+                .forEach(e -> out.accept(new ItemStack(e.getKey()), e.getValue()));
     }
 
     // ---------------------------------------------------------------- mob variants
@@ -578,15 +578,23 @@ final class TabContents {
     }
 
     private static ItemStack blockEntityStack(BlockEntity be, HolderLookup.Provider registries) {
+        // Exactly what vanilla's Ctrl + pick block builds (ServerGamePacketListenerImpl.addBlockDataToItem):
+        // the block's own clone item, the block entity data without the parts that are already
+        // item components, then those components. Keeping both copies made the item differ from a
+        // vanilla one, and servers such as TotalFreedom deleted it as cursed.
         BlockState state = be.getBlockState();
         Item item = state.getBlock().asItem();
         if (item == Items.AIR) return ItemStack.EMPTY;
-        ItemStack stack = new ItemStack(item);
-        stack.applyComponents(be.collectComponents());
-        CompoundTag tag = be.saveCustomOnly(registries);
-        if (!tag.isEmpty()) {
-            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(be.getType(), tag));
+        ItemStack stack = be.getLevel() != null ? state.getCloneItemStack(be.getLevel(), be.getBlockPos(), true) : new ItemStack(item);
+        if (stack.isEmpty()) stack = new ItemStack(item);
+        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(be.problemPath(), InfinityItemEditor.LOGGER)) {
+            TagValueOutput output = TagValueOutput.createWithContext(reporter, registries);
+            be.saveCustomOnly(output);
+            be.removeComponentsFromTag(output);
+            net.minecraft.world.item.BlockItem.setBlockEntityData(stack, be.getType(), output);
+            stack.applyComponents(be.collectComponents());
         }
+        stack.setCount(1);
         return ItemStack.validateStrict(stack).result().orElse(new ItemStack(item));
     }
 

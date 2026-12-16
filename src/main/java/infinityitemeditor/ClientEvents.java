@@ -63,6 +63,8 @@ public final class ClientEvents {
             net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.afterKeyPress(screen).register((s, key) -> containerKey(mc, s, key));
         });
         infinityitemeditor.gui.VanillaColorHelper.register();
+        infinityitemeditor.gui.ChatItemGrab.register();
+        infinityitemeditor.gui.ContainerPeek.register();
 
         // The original's chat handler: a message identical to the previous one is not shown again.
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->

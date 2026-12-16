@@ -6,6 +6,7 @@
 		"ArmorSlotMixin",
 		"CreativeModeInventoryScreenAccessor",
 		"CreativeModeTabMixin",
+		"ItemDisplayBuilderMixin",
 		"AvatarRendererMixin",
 		"BarrierBlockMixin",
 		"ChatFormattingMixin",

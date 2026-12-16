@@ -53,7 +53,7 @@ public final class Heads {
     /** The website's categories. v2 numbers them; they are matched to these by name. */
     public enum Category {
         ALPHABET("alphabet"), ANIMALS("animals"), BLOCKS("blocks"), DECORATION("decoration"), FOOD_DRINKS("food-drinks"),
-        HUMANS("humans"), HUMANOID("humanoid"), MISCELLANEOUS("miscellaneous"), MONSTERS("monsters"), PLANTS("plants");
+        HELMETS("helmets"), HUMANS("humans"), HUMANOID("humanoid"), MISCELLANEOUS("miscellaneous"), MONSTERS("monsters"), PLANTS("plants");
 
         public final String id;
 
@@ -82,7 +82,19 @@ public final class Heads {
         }
     }
 
-    public record Head(String name, String texture, List<String> tags) {
+    public record Head(String name, String texture, List<String> tags, Category category) {
+        /** The words of the name (and the API's tags), lower case: the local tags to filter by. */
+        public List<String> words() {
+            return WORDS.computeIfAbsent(this, h -> {
+                java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+                for (String w : h.name.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+                    if (w.length() >= 3 && !STOP_WORDS.contains(w) && !w.chars().allMatch(Character::isDigit)) out.add(w);
+                }
+                for (String t : h.tags) out.add(t.toLowerCase(Locale.ROOT));
+                return List.copyOf(out);
+            });
+        }
+
         public ItemStack stack() {
             return display().copy();
         }
@@ -120,6 +132,13 @@ public final class Heads {
     private static final Map<Head, ItemStack> STACKS = new ConcurrentHashMap<>();
     private static final Map<Category, ItemStack> ICONS = new ConcurrentHashMap<>();
     private static final Map<Head, String> SEARCH = new ConcurrentHashMap<>();
+    private static final Map<Head, List<String>> WORDS = new ConcurrentHashMap<>();
+    private static final java.util.Set<String> STOP_WORDS = java.util.Set.of(
+            "the", "and", "with", "for", "from", "head", "heads", "der", "die", "das", "von", "mit", "und");
+    /** Bumped whenever a category's heads change, so merged lists know to rebuild. */
+    private static volatile int version;
+    private static List<Head> allHeads = List.of();
+    private static int allVersion = -1;
     /** Category -> API category id, from /api/heads/categories. */
     private static volatile Map<Category, Integer> categoryIds;
     private static HttpClient client;
@@ -129,6 +148,23 @@ public final class Heads {
 
     public static List<Head> get(Category category) {
         return HEADS.getOrDefault(category, List.of());
+    }
+
+    /** Every loaded category's heads, in category order. */
+    public static synchronized List<Head> all() {
+        if (allVersion != version) {
+            allVersion = version;
+            List<Head> merged = new ArrayList<>();
+            for (Category c : Category.values()) merged.addAll(get(c));
+            allHeads = merged;
+        }
+        return allHeads;
+    }
+
+    /** True while any category is still loading. */
+    public static boolean anyLoading() {
+        for (Category c : Category.values()) if (state(c) == State.LOADING) return true;
+        return false;
     }
 
     public static State state(Category category) {
@@ -160,12 +196,14 @@ public final class Heads {
             Path cache = cacheFile(category);
             try {
                 if (!forceDownload && Files.isRegularFile(cache)) {
-                    HEADS.put(category, parseHeads(JsonParser.parseString(Files.readString(cache, StandardCharsets.UTF_8))));
+                    HEADS.put(category, parseHeads(JsonParser.parseString(Files.readString(cache, StandardCharsets.UTF_8)), category));
+                    version++;
                     STATES.put(category, State.LOADED);
                     return;
                 }
                 JsonArray all = download(category);
-                HEADS.put(category, parseHeads(all));
+                HEADS.put(category, parseHeads(all, category));
+                version++;
                 ERRORS.remove(category);
                 STATES.put(category, State.LOADED);
                 Files.createDirectories(cache.getParent());
@@ -283,7 +321,7 @@ public final class Heads {
         return out;
     }
 
-    private static List<Head> parseHeads(JsonElement root) {
+    private static List<Head> parseHeads(JsonElement root, Category category) {
         JsonArray array = root.isJsonArray() ? root.getAsJsonArray() : data(root);
         List<Head> heads = new ArrayList<>(array.size());
         for (JsonElement element : array) {
@@ -303,7 +341,7 @@ public final class Heads {
                     if (t.isJsonPrimitive()) tags.add(t.getAsString());
                 }
             }
-            heads.add(new Head(name == null || name.isEmpty() ? "Head" : name, value, tags));
+            heads.add(new Head(name == null || name.isEmpty() ? "Head" : name, value, tags, category));
         }
         return heads;
     }

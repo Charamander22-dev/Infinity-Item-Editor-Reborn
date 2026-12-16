@@ -28,6 +28,9 @@ import java.util.function.Supplier;
 public final class ModTabs {
     /** Tabs to rebuild when selected, because their contents change while playing. */
     private static final List<CreativeModeTab> DYNAMIC = new ArrayList<>();
+    /** Tabs with their own search bar whose items also show in the vanilla search tab. */
+    private static final java.util.Set<String> IN_VANILLA_SEARCH = java.util.Set.of(
+            "hidden", "block_states", "unobtainable", "mob_variants", "saved");
 
     private ModTabs() {
     }
@@ -143,7 +146,9 @@ public final class ModTabs {
                     }
                 })
                 .displayItems((params, output) -> {
-                    SafeOutput safe = new SafeOutput(output, dynamic ? CreativeModeTab.TabVisibility.PARENT_TAB_ONLY : CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+                    // World-bound tabs (nearby, loaded) and the huge head tabs stay out of the vanilla search.
+                    boolean inSearch = !dynamic || IN_VANILLA_SEARCH.contains(id);
+                    SafeOutput safe = new SafeOutput(output, inSearch ? CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS : CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
                     try {
                         contents.accept(params, safe);
                     } catch (RuntimeException e) {

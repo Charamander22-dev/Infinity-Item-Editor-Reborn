@@ -141,6 +141,12 @@ public final class McCompat {
         return ((AbstractContainerScreenAccessor) containerScreen).infinityitemeditor$hoveredSlot();
     }
 
+    /** Draws on the HUD, over the crosshair. */
+    public static void addHud(Identifier id, HudDraw draw) {
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementAfter(
+                net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR, id, (g, delta) -> draw.draw(g));
+    }
+
     /** The bucket that holds the fluid. */
     public static Item bucket(Fluid fluid) {
         return fluid.getBucket();
