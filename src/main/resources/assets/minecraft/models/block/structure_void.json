@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:item/structure_void",
-    "particle": "minecraft:item/structure_void"
+    "all": "infinityitemeditor:block/structure_void",
+    "particle": "infinityitemeditor:block/structure_void"
   }
 }

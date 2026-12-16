@@ -171,19 +171,29 @@ public final class MobHeldItems {
         Anchor mouthLeft = head == null ? shifted(body) : mouth(head, boxes.get(head), 1);
         Anchor right = rightArm != null ? hand(rightArm, boxes.get(rightArm)) : mouthRight;
         Anchor left = leftArm != null ? hand(leftArm, boxes.get(leftArm)) : mouthLeft;
+        infinityitemeditor.InfinityItemEditor.LOGGER.info("Held items on {}: right {}, left {}, head {}",
+                model.getClass().getName(), rightArm, leftArm, head);
         return new Anchors(right, left);
     }
 
-    /** The part whose own name is one of these, nearest the root first. */
+    /**
+     * The part whose own name is one of these, nearest the root first. Model mods rename parts
+     * (Entity Model Features calls the golem's arm "EMF_right_arm"), so an exact name wins and
+     * a name containing it comes next.
+     */
     private static @Nullable String find(Map<String, Box> boxes, String... names) {
-        String best = null;
+        String exact = null, loose = null;
         for (String path : boxes.keySet()) {
-            String last = path.substring(path.lastIndexOf('/') + 1);
+            String last = path.substring(path.lastIndexOf('/') + 1).toLowerCase(java.util.Locale.ROOT);
             for (String name : names) {
-                if (last.equals(name) && (best == null || path.length() < best.length())) best = path;
+                if (last.equals(name)) {
+                    if (exact == null || path.length() < exact.length()) exact = path;
+                } else if (last.contains(name)) {
+                    if (loose == null || path.length() < loose.length()) loose = path;
+                }
             }
         }
-        return best;
+        return exact != null ? exact : loose;
     }
 
     private static String[] split(String path) {

@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:item/light_14",
-    "particle": "minecraft:item/light_14"
+    "all": "infinityitemeditor:block/light_14",
+    "particle": "infinityitemeditor:block/light_14"
   }
 }
