@@ -1,7 +1,7 @@
 package infinityitemeditor.gui.style;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import infinityitemeditor.compat.McCompat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -33,7 +33,7 @@ public class StyleVanilla implements Style {
     @Override
     public void button(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hovered, boolean active, boolean selected) {
         Identifier sprite = !active ? BUTTON_DISABLED : (hovered ? BUTTON_HIGHLIGHTED : BUTTON);
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, w, h);
+        g.blitSprite(McCompat.GUI_TEXTURED, sprite, x, y, w, h);
         if (selected) {
             g.outline(x, y, w, h, 0xFFFFFF55);
         }

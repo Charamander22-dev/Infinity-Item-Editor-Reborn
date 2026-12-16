@@ -36,7 +36,58 @@ public class GenericBlockScreen extends ItemEditScreen {
         lockField.setResponder(this::setLock);
         add(StyledButton.of(width / 2 - 100, fieldY + 26, 98, 20, Component.translatable("gui.lock"), () -> open(new ComponentFormScreen(this, session, DataComponents.LOCK))));
         add(StyledButton.of(width / 2 + 2, fieldY + 26, 98, 20, Component.translatable("gui.genericblock.data"), () -> open(new ComponentFormScreen(this, session, DataComponents.BLOCK_ENTITY_DATA))));
+        add(StyledButton.of(width / 2 - 100, fieldY + 50, 98, 20, Component.translatable("gui.lock.makekey"), this::makeKey));
+        add(StyledButton.of(width / 2 + 2, fieldY + 50, 98, 20, Component.translatable("gui.lock.newpair"), this::newPair));
+        add(StyledButton.of(width / 2 - 100, fieldY + 74, 200, 20, Component.translatable("gui.lock.offhand"), this::lockToOffhand));
         addFooter();
+    }
+
+    /** Locks this container to a new key named like the lock field, and gives the key. */
+    private void newPair() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null) return;
+        if (!infinityitemeditor.core.LockKeys.canLock(stack())) {
+            mc.player.sendOverlayMessage(Component.translatable("gui.lock.notcontainer"));
+            return;
+        }
+        net.minecraft.world.item.ItemStack key = infinityitemeditor.core.LockKeys.newKey(lockField.getValue());
+        if (!setComponent(DataComponents.LOCK, infinityitemeditor.core.LockKeys.lockMatching(key))) return;
+        if (infinityitemeditor.core.ItemActions.give(key.copy())) {
+            mc.player.sendOverlayMessage(Component.translatable("gui.lock.keygiven", key.getHoverName()));
+        }
+    }
+
+    /** Locks this container so only the item in the offhand (exactly as it is) opens it. */
+    private void lockToOffhand() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null) return;
+        net.minecraft.world.item.ItemStack key = mc.player.getOffhandItem();
+        if (key.isEmpty()) {
+            mc.player.sendOverlayMessage(Component.translatable("gui.lock.nooffhand"));
+            return;
+        }
+        if (!infinityitemeditor.core.LockKeys.canLock(stack())) {
+            mc.player.sendOverlayMessage(Component.translatable("gui.lock.notcontainer"));
+            return;
+        }
+        if (setComponent(DataComponents.LOCK, infinityitemeditor.core.LockKeys.lockMatching(key))) {
+            mc.player.sendOverlayMessage(Component.translatable("gui.lock.locked", key.getHoverName()));
+        }
+    }
+
+    /** Gives the player an item that opens this lock. */
+    private void makeKey() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null) return;
+        infinityitemeditor.core.LockKeys.Key key = infinityitemeditor.core.LockKeys.keyFor(stack());
+        if (key == null) {
+            mc.player.sendOverlayMessage(Component.translatable("gui.lock.nolock"));
+            return;
+        }
+        if (infinityitemeditor.core.ItemActions.give(key.stack().copy())) {
+            mc.player.sendOverlayMessage(Component.translatable(key.partialIgnored() ? "gui.lock.keygiven.partial" : "gui.lock.keygiven",
+                    key.stack().getHoverName()));
+        }
     }
 
     /** The name in a lock written by this screen, or "" for none or a lock of another kind. */
@@ -63,6 +114,6 @@ public class GenericBlockScreen extends ItemEditScreen {
     protected void extractContentAbove(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractContentAbove(g, mouseX, mouseY, partialTick);
         g.centeredText(font, Component.translatable("block.tag.lock"), width / 2, height / 2 - 30, StyleManager.get().accentColor());
-        g.centeredText(font, Component.translatable("gui.genericblock.help"), width / 2, height / 2 + 52, StyleManager.get().mutedColor());
+        g.centeredText(font, Component.translatable("gui.genericblock.help"), width / 2, height / 2 + 100, StyleManager.get().mutedColor());
     }
 }

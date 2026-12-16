@@ -32,7 +32,7 @@ public record ContainerPreview(List<ItemStack> items, int rows, int tint) implem
         if (config.shulkerColorInPreview && stack.getItem() instanceof BlockItem blockItem
                 && blockItem.getBlock() instanceof ShulkerBoxBlock shulker) {
             DyeColor color = shulker.getColor();
-            tint = color == null ? 0x8E6A8E : color.getTextureDiffuseColor() & 0xFFFFFF;
+            tint = color == null ? 0x8E6A8E : infinityitemeditor.core.DyeColors.texture(color) & 0xFFFFFF;
         }
         return new ContainerPreview(List.copyOf(items.subList(0, rows * COLUMNS)), rows, tint);
     }

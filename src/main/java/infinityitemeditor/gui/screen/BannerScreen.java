@@ -1,6 +1,7 @@
 package infinityitemeditor.gui.screen;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import infinityitemeditor.core.DyeColors;
 import infinityitemeditor.core.ItemData;
 import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.GuiUtil;
@@ -144,7 +145,7 @@ public class BannerScreen extends ItemEditScreen {
             if (index == selectedLayer) g.fill(x, y, x + w, y + h, 0x60FFFFFF);
             else if (hovered) g.fill(x, y, x + w, y + h, 0x30FFFFFF);
             g.fill(x + 2, y + 2, x + 12, y + 12, 0xFF000000);
-            g.fill(x + 3, y + 3, x + 11, y + 11, 0xFF000000 | layer.color().getTextureDiffuseColor());
+            g.fill(x + 3, y + 3, x + 11, y + 11, DyeColors.texture(layer.color()));
             int textColor = index >= 6 ? 0xFFFFAA55 : 0xFFFFFFFF;
             g.text(font, GuiUtil.ellipsize(font, Component.literal((index + 1) + ". ").append(layer.description()), w - 20 - ROW_BUTTONS), x + 16, y + 3, textColor);
             // Move up, move down, delete: right on the row.
@@ -258,7 +259,7 @@ public class BannerScreen extends ItemEditScreen {
     private @Nullable Component swatch(GuiGraphicsExtractor g, int x, int y, DyeColor c, boolean selected, int mouseX, int mouseY, @Nullable Component hovered) {
         boolean over = GuiUtil.inside(mouseX, mouseY, x, y, SWATCH, SWATCH);
         g.fill(x - 1, y - 1, x + SWATCH + 1, y + SWATCH + 1, selected ? 0xFFFFFFFF : over ? 0xFFA0A0A0 : 0xFF000000);
-        g.fill(x, y, x + SWATCH, y + SWATCH, 0xFF000000 | c.getTextureDiffuseColor());
+        g.fill(x, y, x + SWATCH, y + SWATCH, DyeColors.texture(c));
         return over ? Component.translatable("color.minecraft." + c.getName()) : hovered;
     }
 

@@ -1,12 +1,12 @@
 package infinityitemeditor.gui.widget;
 
+import infinityitemeditor.compat.CompatWidget;
 import infinityitemeditor.core.TextFormat;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.ParentScreen;
 import infinityitemeditor.gui.style.StyleManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -17,7 +17,7 @@ import net.minecraft.network.chat.TextColor;
  * A row of the 16 colors and the 6 formatting codes. Clicking one inserts its {@code &} code
  * into the text field that had focus last.
  */
-public class FormatPalette extends AbstractWidget {
+public class FormatPalette extends CompatWidget {
     private static final int CELL = 10;
     private static final ChatFormatting[] CODES = ChatFormatting.values();
     private final ParentScreen screen;
@@ -72,7 +72,7 @@ public class FormatPalette extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidget(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         draw(g, getX(), getY(), mouseX, mouseY, '&');
         int sx = stripX();
         boolean hovered = GuiUtil.inside(mouseX, mouseY, sx, getY(), CELL, CELL);

@@ -4,6 +4,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import infinityitemeditor.InfinityItemEditor;
+import infinityitemeditor.compat.McCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -325,7 +326,7 @@ public final class ItemData {
         if (data != null) return data.type();
         if (stack.getItem() instanceof SpawnEggItem) {
             try {
-                EntityType<?> type = SpawnEggItem.getType(stack);
+                EntityType<?> type = McCompat.spawnEggType(stack);
                 if (type != null) return type;
             } catch (RuntimeException ignored) {
                 // Fall back below.
@@ -347,7 +348,7 @@ public final class ItemData {
     public static DataResult<ItemStack> withEntityData(ItemStack stack, EntityType<?> type, CompoundTag tag) {
         try {
             TypedEntityData<EntityType<?>> proto = stack.getPrototype().get(DataComponents.ENTITY_DATA);
-            boolean defaultType = proto == null ? !(stack.getItem() instanceof SpawnEggItem) || SpawnEggItem.getType(new ItemStack(stack.getItem())) == type
+            boolean defaultType = proto == null ? !(stack.getItem() instanceof SpawnEggItem) || McCompat.spawnEggType(new ItemStack(stack.getItem())) == type
                     : proto.type() == type;
             if (tag.isEmpty() && defaultType && (proto == null || proto.copyTagWithoutId().isEmpty())) {
                 return ItemStack.validateStrict(resetComponent(stack, DataComponents.ENTITY_DATA));
@@ -410,8 +411,7 @@ public final class ItemData {
             net.minecraft.world.flag.FeatureFlagSet features = mc.level != null ? mc.level.enabledFeatures()
                     : net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS;
             com.mojang.brigadier.StringReader reader = new com.mojang.brigadier.StringReader(text);
-            net.minecraft.commands.arguments.item.ItemInput input =
-                    net.minecraft.commands.arguments.item.ItemArgument.item(net.minecraft.commands.CommandBuildContext.simple(registries(), features)).parse(reader);
+            net.minecraft.commands.arguments.item.ItemInput input = McCompat.parseItem(reader, registries(), features);
             reader.skipWhitespace();
             int count = 1;
             if (reader.canRead()) {

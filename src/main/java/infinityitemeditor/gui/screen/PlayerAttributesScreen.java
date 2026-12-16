@@ -56,8 +56,7 @@ public class PlayerAttributesScreen extends ParentScreen {
 
     /** True when the server sent you the /attribute command: it only sends the commands you may run. */
     public static boolean allowed() {
-        var mc = net.minecraft.client.Minecraft.getInstance();
-        return mc.getConnection() != null && mc.getConnection().getCommands().getRoot().getChild("attribute") != null;
+        return infinityitemeditor.compat.McCompat.serverHasCommand("attribute");
     }
 
     private @Nullable AttributeInstance instance(Holder<Attribute> attribute) {

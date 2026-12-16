@@ -1,5 +1,6 @@
 package infinityitemeditor.gui;
 
+import infinityitemeditor.compat.McCompat;
 import infinityitemeditor.config.Config;
 import infinityitemeditor.core.TextFormat;
 import infinityitemeditor.gui.widget.FormatPalette;
@@ -28,8 +29,7 @@ public final class VanillaColorHelper {
     public static void register() {
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (!Config.get().colorHelperOnVanillaScreens || !applies(screen)) return;
-            ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) ->
-                    FormatPalette.draw(g, x(s), y(s), mouseX, mouseY, '§'));
+            McCompat.afterExtract(screen, (s, g, mouseX, mouseY) -> FormatPalette.draw(g, x(s), y(s), mouseX, mouseY, '§'));
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
                 ChatFormatting f = FormatPalette.codeAt(x(s), y(s), event.x(), event.y());
                 if (f == null) return true;

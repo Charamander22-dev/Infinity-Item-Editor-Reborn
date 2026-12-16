@@ -1,5 +1,8 @@
 package infinityitemeditor.gui.widget;
 
+import infinityitemeditor.compat.McCompat;
+import infinityitemeditor.core.DyeColors;
+import infinityitemeditor.core.Maths;
 import infinityitemeditor.gui.GuiUtil;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.client.Minecraft;
@@ -130,8 +133,8 @@ public class FireworkShow {
     private static void play(Object event, float pitch) {
         if (!sound) return;
         var manager = Minecraft.getInstance().getSoundManager();
-        if (event instanceof net.minecraft.sounds.SoundEvent e) manager.play(SimpleSoundInstance.forUI(e, pitch));
-        else if (event instanceof net.minecraft.core.Holder<?> h && h.value() instanceof net.minecraft.sounds.SoundEvent e) manager.play(SimpleSoundInstance.forUI(e, pitch));
+        if (event instanceof net.minecraft.sounds.SoundEvent e) manager.play(McCompat.uiSound(e, pitch));
+        else if (event instanceof net.minecraft.core.Holder<?> h && h.value() instanceof net.minecraft.sounds.SoundEvent e) manager.play(McCompat.uiSound(e, pitch));
     }
 
     private double viewBlocks() {
@@ -185,7 +188,7 @@ public class FireworkShow {
         }
         if (sLife % 2 == 0 && sLife / 2 < explosions.size()) {
             FireworkExplosion e = explosions.get(sLife / 2);
-            IntList colors = e.colors().isEmpty() ? IntList.of(DyeColor.BLACK.getFireworkColor()) : e.colors();
+            IntList colors = e.colors().isEmpty() ? IntList.of(DyeColors.firework(DyeColor.BLACK)) : e.colors();
             switch (e.shape()) {
                 case SMALL_BALL -> ball(0.25, 2, colors, e);
                 case LARGE_BALL -> ball(0.5, 4, colors, e);
@@ -410,8 +413,8 @@ public class FireworkShow {
             if (!proj.project(Mth.lerp(pt, s.px, s.x), Mth.lerp(pt, s.py, s.y), Mth.lerp(pt, s.pz, s.z))) continue;
             float life = 1f - (float) s.age / s.lifetime * 0.6f;
             int size = Math.max(1, (int) Math.round(0.11 * scale * out[2] * life));
-            int a = Mth.clamp((int) (s.alpha * 255), 0, 255);
-            int rgb = ((int) (Mth.clamp(s.r, 0, 1) * 255) << 16) | ((int) (Mth.clamp(s.g, 0, 1) * 255) << 8) | (int) (Mth.clamp(s.b, 0, 1) * 255);
+            int a = Maths.clamp((int) (s.alpha * 255), 0, 255);
+            int rgb = ((int) (Maths.clamp(s.r, 0, 1) * 255) << 16) | ((int) (Maths.clamp(s.g, 0, 1) * 255) << 8) | (int) (Maths.clamp(s.b, 0, 1) * 255);
             int sx0 = (int) out[0], sy0 = (int) out[1];
             if (glow) {
                 int gs = size + 1;
@@ -471,7 +474,7 @@ public class FireworkShow {
     public boolean mouseDragged(double mx, double my, double dx, double dy) {
         if (!dragging) return false;
         yaw += (float) dx * 1.2f;
-        pitch = Mth.clamp(pitch + (float) dy * 0.8f, -80, 80);
+        pitch = Maths.clamp(pitch + (float) dy * 0.8f, -80, 80);
         lastDrag = System.currentTimeMillis();
         return true;
     }
@@ -486,7 +489,7 @@ public class FireworkShow {
 
     public boolean mouseScrolled(double mx, double my, double amount) {
         if (!inside(mx, my)) return false;
-        zoom = Mth.clamp(zoom * (amount > 0 ? 1.15f : 1 / 1.15f), 0.3f, 4f);
+        zoom = Maths.clamp(zoom * (amount > 0 ? 1.15f : 1 / 1.15f), 0.3f, 4f);
         return true;
     }
 }

@@ -2,7 +2,7 @@ package infinityitemeditor.render.tile;
 
 import infinityitemeditor.InfinityItemEditor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import infinityitemeditor.compat.McCompat;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -41,7 +41,7 @@ public class Tileset {
     }
 
     private void part(GuiGraphicsExtractor g, int x, int y, int u, int v, int w, int h, int color) {
-        g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, (float) u, (float) v, w, h, 32, 32, color);
+        g.blit(McCompat.GUI_TEXTURED, texture, x, y, (float) u, (float) v, w, h, 32, 32, color);
     }
 
     /** Draws xCount by yCount tiles with their frame, tinted (ARGB). Tile (c, r) starts at x+border+c*size. */

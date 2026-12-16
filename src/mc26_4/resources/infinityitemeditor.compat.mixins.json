@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "infinityitemeditor.mixin.compat",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AbstractContainerScreenAccessor",
+		"BannerRendererMixin",
+		"ConditionalItemModelPropertiesMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

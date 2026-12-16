@@ -11,6 +11,7 @@ run-smoke/
 
 # Decompiled Minecraft source (Mojang's code: never publish)
 .mcsrc/
+.mcsrc264/
 
 # IDEs
 .idea/

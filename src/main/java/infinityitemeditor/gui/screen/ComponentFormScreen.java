@@ -1,8 +1,10 @@
 package infinityitemeditor.gui.screen;
 
+import infinityitemeditor.compat.McCompat;
 import infinityitemeditor.core.ComponentCatalog;
 import infinityitemeditor.core.ComponentSchemas;
 import infinityitemeditor.core.ComponentSchemas.Field;
+import infinityitemeditor.core.Maths;
 import infinityitemeditor.core.ComponentSchemas.Schema;
 import infinityitemeditor.core.ItemData;
 import infinityitemeditor.gui.EditSession;
@@ -637,12 +639,12 @@ public class ComponentFormScreen extends ItemEditScreen {
     /** Moves every row's widgets to the scroll position; rows outside the form are hidden. */
     private void layout() {
         int contentH = rows.size() * ROW;
-        scroll = Mth.clamp(scroll, 0, Math.max(0, contentH - (bottom - top)));
+        scroll = Maths.clamp(scroll, 0, Math.max(0, contentH - (bottom - top)));
         for (Placed p : placed) {
             int y = top + p.row() * ROW - scroll + 2;
             p.widget().setX(p.x());
             p.widget().setY(y);
-            p.widget().visible = y >= top && y + 18 <= bottom;
+            McCompat.setVisible(p.widget(), y >= top && y + 18 <= bottom);
         }
     }
 

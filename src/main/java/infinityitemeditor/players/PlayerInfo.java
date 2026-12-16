@@ -5,9 +5,9 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.mojang.blaze3d.platform.NativeImage;
 import infinityitemeditor.InfinityItemEditor;
+import infinityitemeditor.compat.McCompat;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -68,7 +68,7 @@ public final class PlayerInfo {
                 NativeImage image = NativeImage.read(in);
                 String path = "capes/" + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_");
                 Identifier id = Identifier.fromNamespaceAndPath(InfinityItemEditor.MODID, path);
-                Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "infinityitemeditor cape " + name, image));
+                McCompat.registerImage(id, () -> "infinityitemeditor cape " + name, image);
                 return new ClientAsset.ResourceTexture(id, id);
             } catch (IOException | RuntimeException e) {
                 InfinityItemEditor.LOGGER.warn("Could not load cape {}: {}", file, e.toString());

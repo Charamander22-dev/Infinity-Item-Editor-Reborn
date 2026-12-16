@@ -1,8 +1,9 @@
 package infinityitemeditor.gui.widget;
 
+import infinityitemeditor.compat.CompatWidget;
+import infinityitemeditor.core.Maths;
 import infinityitemeditor.gui.style.StyleManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -12,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** A scrolling list of rows of equal height. */
-public class ScrollList<T> extends AbstractWidget {
+public class ScrollList<T> extends CompatWidget {
     public interface RowRenderer<T> {
         void render(GuiGraphicsExtractor g, T entry, int index, int x, int y, int w, int h, boolean hovered, int mouseX, int mouseY);
     }
@@ -69,7 +70,7 @@ public class ScrollList<T> extends AbstractWidget {
     }
 
     private void clampScroll() {
-        scroll = Mth.clamp(scroll, 0, maxScroll());
+        scroll = Maths.clamp(scroll, 0, maxScroll());
     }
 
     private int rowAt(double mouseY) {
@@ -85,7 +86,7 @@ public class ScrollList<T> extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidget(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (drawPanel) {
             StyleManager.get().panel(g, getX(), getY(), width, height);
         }

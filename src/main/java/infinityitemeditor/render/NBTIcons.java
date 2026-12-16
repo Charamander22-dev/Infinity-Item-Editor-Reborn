@@ -2,7 +2,7 @@ package infinityitemeditor.render;
 
 import infinityitemeditor.InfinityItemEditor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import infinityitemeditor.compat.McCompat;
 import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
@@ -75,6 +75,6 @@ public enum NBTIcons {
     public void renderIcon(GuiGraphicsExtractor g, int x, int y, int size) {
         // The sheet is 64x64 with 16px icons; drawing it at size/16 scale keeps the same cell.
         int sheet = 64 * size / 16;
-        g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, (float) (size * (index % 4)), (float) (size * (index / 4)), size, size, sheet, sheet);
+        g.blit(McCompat.GUI_TEXTURED, ICONS, x, y, (float) (size * (index % 4)), (float) (size * (index / 4)), size, size, sheet, sheet);
     }
 }

@@ -1,6 +1,7 @@
 package infinityitemeditor.gui.window;
 
 import infinityitemeditor.InfinityItemEditor;
+import infinityitemeditor.core.Maths;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.style.StyleManager;
 import infinityitemeditor.gui.window.WindowGeometry.Constraints;
@@ -11,7 +12,7 @@ import infinityitemeditor.gui.window.WindowGeometry.Size;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import infinityitemeditor.compat.McCompat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -143,19 +144,19 @@ public class WindowWidget {
         if (resizing && resizeEdge != null) {
             if (resizeEdge.left()) {
                 int right = x + width;
-                x = Mth.clamp(mx, right - c.maxWidth(), right - c.minWidth());
+                x = Maths.clamp(mx, right - c.maxWidth(), right - c.minWidth());
                 if (!canClipScreenBorder) x = Math.max(x, insets.left());
                 width = right - x;
             } else if (resizeEdge.right()) {
-                width = Mth.clamp(mx - x, c.minWidth(), Math.min(c.maxWidth(), screenSize.width() - insets.right() - x));
+                width = Maths.clamp(mx - x, c.minWidth(), Math.min(c.maxWidth(), screenSize.width() - insets.right() - x));
             }
             if (resizeEdge.top()) {
                 int bottom = y + height;
-                y = Mth.clamp(my, bottom - c.maxHeight(), bottom - c.minHeight());
+                y = Maths.clamp(my, bottom - c.maxHeight(), bottom - c.minHeight());
                 if (!canClipScreenBorder) y = Math.max(y, insets.top());
                 height = bottom - y;
             } else if (resizeEdge.bottom()) {
-                height = Mth.clamp(my - y, c.minHeight(), Math.min(c.maxHeight(), screenSize.height() - insets.bottom() - y));
+                height = Maths.clamp(my - y, c.minHeight(), Math.min(c.maxHeight(), screenSize.height() - insets.bottom() - y));
             }
             return true;
         }
@@ -190,14 +191,14 @@ public class WindowWidget {
 
     public boolean mouseScrolled(double mx, double my, double amount) {
         if (!GuiUtil.inside(mx, my, x, y, width, height)) return false;
-        scroll = Mth.clamp(scroll - (int) (amount * 10), 0, Math.max(0, contentHeight - innerH()));
+        scroll = Maths.clamp(scroll - (int) (amount * 10), 0, Math.max(0, contentHeight - innerH()));
         return true;
     }
 
     public void clampPosition() {
         if (canClipScreenBorder || screenSize == null) return;
-        x = Mth.clamp(x, insets.left(), Math.max(insets.left(), screenSize.width() - insets.right() - width));
-        y = Mth.clamp(y, insets.top(), Math.max(insets.top(), screenSize.height() - insets.bottom() - height));
+        x = Maths.clamp(x, insets.left(), Math.max(insets.left(), screenSize.width() - insets.right() - width));
+        y = Maths.clamp(y, insets.top(), Math.max(insets.top(), screenSize.height() - insets.bottom() - height));
     }
 
     /** The cursor to show for the mouse position, or null for the default. */
@@ -221,7 +222,7 @@ public class WindowWidget {
             if (closeCallback != null) {
                 int cx = x + width - 14, cy = y + 1;
                 int closeColor = GuiUtil.inside(mouseX, mouseY, cx, cy, 13, 13) ? style.textColor() : frame;
-                g.blit(RenderPipelines.GUI_TEXTURED, CLOSE_ICON, cx, cy, 0, 0, 13, 13, 16, 16, closeColor);
+                g.blit(McCompat.GUI_TEXTURED, CLOSE_ICON, cx, cy, 0, 0, 13, 13, 16, 16, closeColor);
             }
         }
         int ix = x + 1, iy = innerY(), iw = width - 2, ih = innerH();
@@ -229,7 +230,7 @@ public class WindowWidget {
         g.enableScissor(ix, iy, ix + iw, iy + ih);
         contentHeight = content.draw(g, font, ix, iy, iw, ih, scroll, mouseX, mouseY);
         g.disableScissor();
-        scroll = Mth.clamp(scroll, 0, Math.max(0, contentHeight - ih));
+        scroll = Maths.clamp(scroll, 0, Math.max(0, contentHeight - ih));
         if (contentHeight > ih) {
             int barH = Math.max(8, ih * ih / contentHeight);
             int barY = iy + (ih - barH) * scroll / Math.max(1, contentHeight - ih);

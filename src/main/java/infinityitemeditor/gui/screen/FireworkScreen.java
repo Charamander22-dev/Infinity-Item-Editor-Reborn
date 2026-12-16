@@ -1,6 +1,7 @@
 package infinityitemeditor.gui.screen;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import infinityitemeditor.core.DyeColors;
 import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.ItemEditScreen;
@@ -259,7 +260,7 @@ public class FireworkScreen extends ItemEditScreen {
         DyeColor[] dyes = DyeColor.values();
         for (int i = 0; i < dyes.length; i++) {
             int x = editX + i * (swatchW + 2);
-            int rgb = dyes[i].getFireworkColor();
+            int rgb = DyeColors.firework(dyes[i]);
             boolean on = colors.contains(rgb);
             boolean over = GuiUtil.inside(mouseX, mouseY, x, y, swatchW, SWATCH);
             g.fill(x - 1, y - 1, x + swatchW + 1, y + SWATCH + 1, on ? 0xFFFFFFFF : over ? 0xFFA0A0A0 : 0xFF000000);
@@ -308,7 +309,7 @@ public class FireworkScreen extends ItemEditScreen {
                 for (int i = 0; i < dyes.length; i++) {
                     int x = editX + i * (swatchW + 2);
                     if (GuiUtil.inside(event.x(), event.y(), x, y, swatchW, SWATCH)) {
-                        int rgb = dyes[i].getFireworkColor();
+                        int rgb = DyeColors.firework(dyes[i]);
                         int at = colors.indexOf(rgb);
                         if (at >= 0) removeColor(at, fade);
                         else addColor(rgb, fade);

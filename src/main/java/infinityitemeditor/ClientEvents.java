@@ -33,6 +33,8 @@ public final class ClientEvents {
     private static KeyMapping offhandSwing;
     private static KeyMapping saveCollection;
     private static KeyMapping saveItem;
+    private static KeyMapping pickData;
+    private static KeyMapping makeKey;
 
     private ClientEvents() {
     }
@@ -46,6 +48,10 @@ public final class ClientEvents {
         saveCollection = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.debug", InputConstants.UNKNOWN.getValue(), CATEGORY));
         // Saves the hovered item (or the held one) to the Saved Items creative tab; again removes it.
         saveItem = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.saveitem", InputConstants.KEY_K, CATEGORY));
+        // Ctrl + middle click without the mouse: picks the looked-at block or entity with its full data.
+        pickData = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.pickdata", InputConstants.KEY_N, CATEGORY));
+        // Gives a key that opens the locked container (shulker box, chest...) held in the main hand.
+        makeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.makekey", InputConstants.KEY_J, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientEvents::tick);
         // As in the original, the keys also work while an inventory or container screen is open.
@@ -106,7 +112,7 @@ public final class ClientEvents {
         } else if (offhandSwing.matches(key)) {
             mc.player.swing(InteractionHand.OFF_HAND, mc.player.getOffhandItem().getAttackAnimation(), true);
         } else if (saveItem.matches(key)) {
-            var slot = ((infinityitemeditor.mixin.AbstractContainerScreenAccessor) screen).infinityitemeditor$hoveredSlot();
+            var slot = infinityitemeditor.compat.McCompat.hoveredSlot(screen);
             infinityitemeditor.tabs.ModTabs.toggleSaved(slot != null && slot.hasItem() ? slot.getItem() : mc.player.getMainHandItem());
         }
     }
@@ -126,13 +132,63 @@ public final class ClientEvents {
         mc.player.sendOverlayMessage(Component.translatable(config.barriersVisible ? "gui.barriers.shown" : "gui.barriers.hidden"));
     }
 
+    /** Vanilla's Ctrl + pick block: the server sends the block (or entity) item with all its data. */
+    private static void pickWithData(Minecraft mc) {
+        if (mc.gameMode == null || mc.hitResult == null) return;
+        if (!mc.player.hasInfiniteMaterials()) {
+            mc.player.sendOverlayMessage(Component.translatable("gui.pickdata.creative"));
+            return;
+        }
+        switch (mc.hitResult) {
+            case net.minecraft.world.phys.BlockHitResult block when block.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ->
+                    mc.gameMode.handlePickItemFromBlock(block.getBlockPos(), true);
+            case net.minecraft.world.phys.EntityHitResult entity ->
+                    mc.gameMode.handlePickItemFromEntity(entity.getEntity(), true);
+            default -> {
+            }
+        }
+    }
+
     private static void tick(Minecraft mc) {
         if (mc.player == null) {
             // Drain clicks made on the title screen so they don't fire on joining.
             while (editor.consumeClick()) ;
             while (headCollection.consumeClick()) ;
             while (saveItem.consumeClick()) ;
+            while (pickData.consumeClick()) ;
+            while (makeKey.consumeClick()) ;
             return;
+        }
+        while (makeKey.consumeClick()) {
+            if (mc.gui.screen() != null) continue;
+            ItemStack held = mc.player.getMainHandItem();
+            infinityitemeditor.core.LockKeys.Key key = infinityitemeditor.core.LockKeys.keyFor(held);
+            if (key == null) {
+                // Not locked: lock it to the offhand item, or to a new key when the offhand is empty.
+                if (!infinityitemeditor.core.LockKeys.canLock(held)) {
+                    mc.player.sendOverlayMessage(Component.translatable("gui.lock.notcontainer"));
+                    continue;
+                }
+                if (!ItemActions.canEdit()) continue;
+                ItemStack offhand = mc.player.getOffhandItem();
+                ItemStack newKey = offhand.isEmpty() ? infinityitemeditor.core.LockKeys.newKey(null) : offhand;
+                ItemStack locked = held.copy();
+                locked.set(DataComponents.LOCK, infinityitemeditor.core.LockKeys.lockMatching(newKey));
+                if (!ItemActions.saveToHand(locked)) continue;
+                if (offhand.isEmpty()) {
+                    if (ItemActions.give(newKey.copy())) {
+                        mc.player.sendOverlayMessage(Component.translatable("gui.lock.keygiven", newKey.getHoverName()));
+                    }
+                } else {
+                    mc.player.sendOverlayMessage(Component.translatable("gui.lock.locked", offhand.getHoverName()));
+                }
+            } else if (ItemActions.give(key.stack().copy())) {
+                mc.player.sendOverlayMessage(Component.translatable(key.partialIgnored() ? "gui.lock.keygiven.partial" : "gui.lock.keygiven",
+                        key.stack().getHoverName()));
+            }
+        }
+        while (pickData.consumeClick()) {
+            if (mc.gui.screen() == null) pickWithData(mc);
         }
         while (editor.consumeClick()) {
             if (mc.gui.screen() == null) mc.gui.setScreen(MainScreen.forHand(null));

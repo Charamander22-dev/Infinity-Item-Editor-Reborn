@@ -3,6 +3,8 @@ package infinityitemeditor.debug;
 import com.mojang.blaze3d.platform.InputConstants;
 import infinityitemeditor.ClientEvents;
 import infinityitemeditor.InfinityItemEditor;
+import infinityitemeditor.compat.CompatScreen;
+import infinityitemeditor.compat.McCompat;
 import infinityitemeditor.core.ComponentCatalog;
 import infinityitemeditor.core.ComponentSchemas;
 import infinityitemeditor.core.ItemData;
@@ -97,7 +99,7 @@ public final class SmokeTest {
                 case 1 -> {
                     if (mc.gui.screen() instanceof CreateWorldScreen create) {
                         create.getUiState().setName("iie-smoke");
-                        create.keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                        create.keyPressed(McCompat.keyEvent(InputConstants.KEY_RETURN, 0, 0));
                         phase = 2;
                     }
                 }
@@ -382,13 +384,13 @@ public final class SmokeTest {
         List<GuiEventListener> children = new ArrayList<>(screen.children());
         int pressed = 0;
         for (GuiEventListener child : children) {
-            if (!(child instanceof AbstractButton button) || !button.visible || !button.active) continue;
+            if (!(child instanceof AbstractButton button) || !McCompat.isVisible(button) || !button.active) continue;
             String label = button.getMessage().getString().toLowerCase(java.util.Locale.ROOT);
             if (label.contains("copy") || label.contains("paste") || label.contains("clipboard")) continue;
             if (mc.gui.screen() != screen) mc.gui.setScreen(screen);
             String what = name + " / press [" + button.getMessage().getString() + "]";
             try {
-                button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                button.onPress(McCompat.keyEvent(InputConstants.KEY_RETURN, 0, 0));
                 pressed++;
                 Screen now = mc.gui.screen();
                 if (now != null) draw(mc, what, now);
@@ -407,8 +409,7 @@ public final class SmokeTest {
         for (int[] p : points) {
             try {
                 GuiGraphicsExtractor g = new GuiGraphicsExtractor(mc, new GuiRenderState(), p[0], p[1]);
-                screen.extractRenderStateWithTooltipAndSubtitles(g, p[0], p[1], 0.5f);
-                g.extractDeferredElements(p[0], p[1], 0.5f);
+                McCompat.extractScreen(screen, g, p[0], p[1], 0.5f);
                 pass();
             } catch (Throwable t) {
                 fail(name + " drawn with the mouse at " + p[0] + "," + p[1], t);
@@ -418,7 +419,7 @@ public final class SmokeTest {
     }
 
     /** A screen that only shows an item's tooltip, for the container preview. */
-    private static final class TooltipScreen extends Screen {
+    private static final class TooltipScreen extends CompatScreen {
         private final ItemStack stack;
 
         TooltipScreen(ItemStack stack) {
@@ -427,8 +428,8 @@ public final class SmokeTest {
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-            super.extractRenderState(g, mouseX, mouseY, a);
+        protected void extractScreen(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+            extractWidgets(g, mouseX, mouseY, a);
             g.setTooltipForNextFrame(font, stack, 40, 40);
         }
     }

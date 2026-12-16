@@ -1,5 +1,6 @@
 package infinityitemeditor.gui.screen;
 
+import infinityitemeditor.compat.McCompat;
 import infinityitemeditor.core.ItemData;
 import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.ItemEditScreen;
@@ -61,10 +62,10 @@ public class TooltipFlagsScreen extends ItemEditScreen {
     public static net.minecraft.world.item.ItemStack withNameLoreOnly(net.minecraft.world.item.ItemStack stack, boolean on) {
         net.minecraft.world.item.ItemStack copy = stack.copy();
         TooltipDisplay d = copy.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);
-        d = new TooltipDisplay(false, d.hiddenComponents());
+        d = McCompat.tooltipDisplay(d, false, d.hiddenComponents());
         for (DataComponentType<?> type : on ? nameLoreHidden(copy) : List.copyOf(d.hiddenComponents())) d = d.withHidden(type, on);
-        if (d.hiddenComponents().isEmpty()) copy.remove(DataComponents.TOOLTIP_DISPLAY);
-        else copy.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(false, new LinkedHashSet<>(d.hiddenComponents())));
+        if (McCompat.isDefault(d)) copy.remove(DataComponents.TOOLTIP_DISPLAY);
+        else copy.set(DataComponents.TOOLTIP_DISPLAY, McCompat.tooltipDisplay(d, false, new LinkedHashSet<>(d.hiddenComponents())));
         return copy;
     }
 
@@ -79,7 +80,7 @@ public class TooltipFlagsScreen extends ItemEditScreen {
         int w = (width - 30) / 3;
         add(new StyledToggle(50, 24, w, 20, Component.translatable("gui.itemflag.hideall"), display().hideTooltip(), v -> {
             TooltipDisplay d = display();
-            set(new TooltipDisplay(v, d.hiddenComponents()));
+            set(McCompat.tooltipDisplay(d, v, d.hiddenComponents()));
         }));
         add(new StyledToggle(54 + w, 24, w, 20, Component.translatable("gui.itemflag.onlyonitem"), onlyOnItem, v -> {
             onlyOnItem = v;
@@ -132,10 +133,10 @@ public class TooltipFlagsScreen extends ItemEditScreen {
     }
 
     private void set(TooltipDisplay display) {
-        if (!display.hideTooltip() && display.hiddenComponents().isEmpty()) {
+        if (McCompat.isDefault(display)) {
             setComponent(DataComponents.TOOLTIP_DISPLAY, null);
         } else {
-            setComponent(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(display.hideTooltip(), new LinkedHashSet<>(display.hiddenComponents())));
+            setComponent(DataComponents.TOOLTIP_DISPLAY, McCompat.tooltipDisplay(display, display.hideTooltip(), new LinkedHashSet<>(display.hiddenComponents())));
         }
         refresh();
     }

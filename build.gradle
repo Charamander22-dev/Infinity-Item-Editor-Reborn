@@ -11,6 +11,16 @@ repositories {
 	mavenCentral()
 }
 
+// The APIs that differ between Minecraft versions live in src/mc<major>_<minor>
+// (for example src/mc26_4 for 26.4 and 26.4.1): java/ for the code, resources/ for its mixin config.
+def mcParts = project.minecraft_version.tokenize('.-')
+def compatDir = "src/mc${mcParts[0]}_${mcParts[1]}"
+if (!file("${compatDir}/java").isDirectory()) {
+	throw new GradleException("No compat sources for Minecraft ${project.minecraft_version}: expected ${compatDir}/java")
+}
+sourceSets.main.java.srcDir "${compatDir}/java"
+sourceSets.main.resources.srcDir "${compatDir}/resources"
+
 loom {
 	mods {
 		"infinityitemeditor" {
@@ -39,10 +49,12 @@ dependencies {
 
 processResources {
 	def version = project.version
+	def minecraftDep = project.minecraft_dep
 	inputs.property "version", version
+	inputs.property "minecraft_dep", minecraftDep
 
 	filesMatching("fabric.mod.json") {
-		expand "version": version
+		expand "version": version, "minecraft_dep": minecraftDep
 	}
 }
 

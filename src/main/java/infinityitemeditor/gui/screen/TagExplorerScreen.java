@@ -2,6 +2,7 @@ package infinityitemeditor.gui.screen;
 
 import infinityitemeditor.core.ItemActions;
 import infinityitemeditor.core.ItemData;
+import infinityitemeditor.core.Maths;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.ParentScreen;
 import infinityitemeditor.gui.style.StyleManager;
@@ -110,7 +111,7 @@ public class TagExplorerScreen extends ParentScreen {
         var style = StyleManager.get();
         g.centeredText(font, Component.translatable("gui.tagexplorer.help"), width / 2, 28, style.mutedColor());
         int maxRow = Math.max(0, (results.size() + cols - 1) / cols - rows);
-        scrollRow = Mth.clamp(scrollRow, 0, maxRow);
+        scrollRow = Maths.clamp(scrollRow, 0, maxRow);
         int start = scrollRow * cols;
         ItemStack hovered = null;
         Integer hoveredValue = null;
@@ -150,7 +151,7 @@ public class TagExplorerScreen extends ParentScreen {
         if (GuiUtil.inside(mouseX, mouseY, gridX, gridY, cols * CELL, rows * CELL)) {
             if (GuiUtil.hasControlDown()) {
                 int first = scrollRow * cols;
-                zoom = Mth.clamp(itemScale + (float) Math.signum(scrollY) * 0.5f, 1f, 6f);
+                zoom = Maths.clamp(itemScale + (float) Math.signum(scrollY) * 0.5f, 1f, 6f);
                 rebuildWidgets();
                 scrollRow = first / Math.max(1, cols);
                 return true;

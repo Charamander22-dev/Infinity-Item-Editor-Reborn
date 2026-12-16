@@ -1,5 +1,6 @@
 package infinityitemeditor.core;
 
+import infinityitemeditor.compat.McCompat;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CollectionTag;
@@ -26,6 +27,7 @@ import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.item.consume_effects.ConsumeEffect;
 import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
 import net.minecraft.world.item.equipment.Equippable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -202,8 +204,8 @@ public final class ServerSafety {
             Equippable proto = stack.getPrototype().get(DataComponents.EQUIPPABLE);
             if (proto == null) {
                 problem(out, depth, "equip.notwearable");
-            } else if (!sameSound(equippable.equipSound(), proto.equipSound())) {
-                problem(out, depth, "equip.sound", soundId(proto.equipSound()));
+            } else if (!sameSound(McCompat.equipSound(equippable), McCompat.equipSound(proto))) {
+                problem(out, depth, "equip.sound", soundId(McCompat.equipSound(proto)));
             }
             if (equippable.allowedEntities().isPresent() && equippable.allowedEntities().get().size() > 256) {
                 problem(out, depth, "equip.entities", equippable.allowedEntities().get().size());
@@ -336,11 +338,14 @@ public final class ServerSafety {
         if (colors > MAX_FIREWORK_COLORS) problem(out, depth, "firework.colors", colors, MAX_FIREWORK_COLORS);
     }
 
-    private static boolean sameSound(Holder<?> a, Holder<?> b) {
-        return a == b || a.value().equals(b.value()) || soundId(a).equals(soundId(b));
+    private static boolean sameSound(@Nullable Holder<?> a, @Nullable Holder<?> b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        return a.value().equals(b.value()) || soundId(a).equals(soundId(b));
     }
 
-    private static String soundId(Holder<?> sound) {
+    private static String soundId(@Nullable Holder<?> sound) {
+        if (sound == null) return "none";
         String id = ItemData.holderId(sound);
         if (!id.equals("?")) return id;
         return sound.value() instanceof net.minecraft.sounds.SoundEvent e ? e.location().toString() : "?";

@@ -1,9 +1,10 @@
 package infinityitemeditor.gui.widget;
 
+import infinityitemeditor.compat.CompatWidget;
+import infinityitemeditor.core.Maths;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.util.Color;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -12,7 +13,7 @@ import net.minecraft.util.Mth;
 import java.util.function.IntConsumer;
 
 /** A saturation/brightness square with a hue bar under it. Reports opaque RGB colors. */
-public class ColorPicker extends AbstractWidget {
+public class ColorPicker extends CompatWidget {
     private static final int HUE_HEIGHT = 10;
     private static final int GAP = 4;
     private float hue, saturation, brightness;
@@ -42,7 +43,7 @@ public class ColorPicker extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidget(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         int sh = squareHeight();
         GuiUtil.saturationBrightness(g, getX(), getY(), width, sh, hue);
         g.outline(getX() - 1, getY() - 1, width + 2, sh + 2, 0xFF000000);
@@ -80,10 +81,10 @@ public class ColorPicker extends AbstractWidget {
     }
 
     private void update(double mx, double my) {
-        float fx = (float) Mth.clamp((mx - getX()) / (width - 1), 0, 1);
+        float fx = (float) Maths.clamp((mx - getX()) / (width - 1), 0, 1);
         if (dragging == 1) {
             saturation = fx;
-            brightness = 1 - (float) Mth.clamp((my - getY()) / (squareHeight() - 1), 0, 1);
+            brightness = 1 - (float) Maths.clamp((my - getY()) / (squareHeight() - 1), 0, 1);
         } else if (dragging == 2) {
             hue = Math.min(fx, 0.9999f);
         }

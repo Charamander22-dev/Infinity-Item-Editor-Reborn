@@ -1,5 +1,6 @@
 package infinityitemeditor.core;
 
+import infinityitemeditor.compat.McCompat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -103,7 +104,7 @@ public final class TextFormat {
     public static String toLegacy(Component component) {
         StringBuilder sb = new StringBuilder();
         Style[] last = {Style.EMPTY};
-        component.visit((FormattedText.StyledContentConsumer<Object>) (style, content) -> {
+        McCompat.visitStyled(component, (FormattedText.StyledContentConsumer<Object>) (style, content) -> {
             if (content.isEmpty()) {
                 return Optional.empty();
             }

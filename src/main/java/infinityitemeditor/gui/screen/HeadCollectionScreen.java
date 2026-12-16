@@ -2,6 +2,7 @@ package infinityitemeditor.gui.screen;
 
 import infinityitemeditor.collection.Heads;
 import infinityitemeditor.core.ItemActions;
+import infinityitemeditor.core.Maths;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.ParentScreen;
 import infinityitemeditor.gui.style.Style;
@@ -133,7 +134,7 @@ public class HeadCollectionScreen extends ParentScreen {
 
     private void setZoom(float scale) {
         int firstHead = scrollRow * cols;
-        zoom = Mth.clamp(scale, MIN_SCALE, MAX_SCALE);
+        zoom = Maths.clamp(scale, MIN_SCALE, MAX_SCALE);
         rebuildWidgets();
         // Keep the heads that were at the top in view.
         scrollRow = firstHead / Math.max(1, cols);
@@ -199,7 +200,7 @@ public class HeadCollectionScreen extends ParentScreen {
         List<Heads.Head> heads = heads();
         int totalRows = (heads.size() + cols - 1) / cols;
         int maxRow = Math.max(0, totalRows - rows);
-        scrollRow = Mth.clamp(scrollRow, 0, maxRow);
+        scrollRow = Maths.clamp(scrollRow, 0, maxRow);
 
         if (heads.isEmpty()) {
             Component message;

@@ -1,11 +1,12 @@
 package infinityitemeditor.gui.widget;
 
+import infinityitemeditor.compat.CompatSlider;
+import infinityitemeditor.core.Maths;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.style.Style;
 import infinityitemeditor.gui.style.StyleManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -14,7 +15,7 @@ import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
 
 /** A slider over a number range. With decimals 0 it moves in whole steps. */
-public class NumberSlider extends AbstractSliderButton {
+public class NumberSlider extends CompatSlider {
     private final Component label;
     private final double min;
     private final double max;
@@ -23,7 +24,7 @@ public class NumberSlider extends AbstractSliderButton {
     private DoubleFunction<String> formatter;
 
     public NumberSlider(int x, int y, int w, int h, Component label, double min, double max, double value, int decimals, DoubleConsumer onChange) {
-        super(x, y, w, h, Component.empty(), max > min ? (Mth.clamp(value, min, max) - min) / (max - min) : 0);
+        super(x, y, w, h, Component.empty(), max > min ? (Maths.clamp(value, min, max) - min) / (max - min) : 0);
         this.label = label;
         this.min = min;
         this.max = max;
@@ -55,7 +56,7 @@ public class NumberSlider extends AbstractSliderButton {
 
     public void setNumber(double number) {
         if (max <= min) return;
-        this.value = (Mth.clamp(number, min, max) - min) / (max - min);
+        this.value = (Maths.clamp(number, min, max) - min) / (max - min);
         updateMessage();
     }
 
@@ -78,7 +79,7 @@ public class NumberSlider extends AbstractSliderButton {
 
     private void setFromNumber(double number) {
         if (max <= min) return;
-        setValue((Mth.clamp(number, min, max) - min) / (max - min));
+        setValue((Maths.clamp(number, min, max) - min) / (max - min));
     }
 
     @Override
@@ -107,16 +108,16 @@ public class NumberSlider extends AbstractSliderButton {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractSlider(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         Style style = StyleManager.get();
-        if (!style.slider(g, getX(), getY(), getWidth(), getHeight(), value, isHoveredOrFocused(), active)) {
-            super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);
+        if (!style.slider(g, getX(), getY(), getWidth(), getHeight(), value, highlighted(), active)) {
+            extractVanillaSlider(g, mouseX, mouseY, partialTick);
             return;
         }
         var font = GuiUtil.font();
         var text = GuiUtil.ellipsize(font, getMessage(), getWidth() - 6);
         g.text(font, text, getX() + (getWidth() - font.width(text)) / 2, getY() + (getHeight() - 8) / 2,
-                style.buttonTextColor(isHoveredOrFocused(), active, false));
+                style.buttonTextColor(highlighted(), active, false));
         handleCursor(g);
     }
 }

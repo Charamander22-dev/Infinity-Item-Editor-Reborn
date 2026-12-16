@@ -60,7 +60,7 @@ public abstract class CreativeModeInventoryScreenMixin {
         if (!ModTabs.isSearchable(selectedTab)) return;
         // Delete over an item in the Saved Items tab takes it out of the collection.
         if (selectedTab == ModTabs.saved() && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_DELETE) {
-            var slot = ((AbstractContainerScreenAccessor) (Object) this).infinityitemeditor$hoveredSlot();
+            var slot = infinityitemeditor.compat.McCompat.hoveredSlot(this);
             if (slot != null && slot.hasItem()) {
                 ModTabs.toggleSaved(slot.getItem());
                 cir.setReturnValue(true);

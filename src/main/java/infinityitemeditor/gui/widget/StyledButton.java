@@ -1,10 +1,10 @@
 package infinityitemeditor.gui.widget;
 
+import infinityitemeditor.compat.CompatButton;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.style.Style;
 import infinityitemeditor.gui.style.StyleManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import java.util.function.Consumer;
 
 /** A button drawn with the active style. The action receives the input, so it can check Shift. */
-public class StyledButton extends AbstractButton {
+public class StyledButton extends CompatButton {
     protected Consumer<InputWithModifiers> action;
     protected boolean selected;
 
@@ -59,9 +59,9 @@ public class StyledButton extends AbstractButton {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractButton(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         Style style = StyleManager.get();
-        boolean hovered = isHoveredOrFocused();
+        boolean hovered = highlighted();
         style.button(g, getX(), getY(), getWidth(), getHeight(), hovered, active, selected);
         extractLabel(g, style, hovered);
     }

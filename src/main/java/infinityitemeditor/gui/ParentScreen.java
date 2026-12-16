@@ -1,5 +1,6 @@
 package infinityitemeditor.gui;
 
+import infinityitemeditor.compat.CompatScreen;
 import infinityitemeditor.gui.style.StyleManager;
 import infinityitemeditor.gui.widget.StyledButton;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 /** A screen that returns to the screen that opened it. */
-public abstract class ParentScreen extends Screen {
+public abstract class ParentScreen extends CompatScreen {
     protected final @Nullable Screen parent;
     private @Nullable EditBox lastTextField;
     /** A status line shown at the bottom, such as an error from the last edit. */
@@ -79,10 +80,10 @@ public abstract class ParentScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractScreen(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         StyleManager.get().update();
         extractContentBehind(g, mouseX, mouseY, partialTick);
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        extractWidgets(g, mouseX, mouseY, partialTick);
         g.centeredText(font, title, width / 2, 6, StyleManager.get().accentColor());
         if (!status.getString().isEmpty() && System.currentTimeMillis() < statusUntil) {
             int w = font.width(status);

@@ -46,6 +46,8 @@ public final class ModTabs {
         }
         if (config.hiddenItemsTabEnabled) {
             register("hidden", "itemGroup.unavailable", () -> new ItemStack(Items.BARRIER), true, TabContents::hidden);
+            register("block_states", "itemGroup.infinityitemeditor.blockstates", () -> new ItemStack(Items.SCULK_SHRIEKER), true, TabContents::blockStates);
+            register("unobtainable", "itemGroup.infinityitemeditor.unobtainable", () -> new ItemStack(Items.BEDROCK), true, TabContents::unobtainable);
         }
         if (config.savedItemsTabEnabled) {
             saved = register("saved", "itemGroup.ItemCollections", () -> new ItemStack(Items.ENDER_CHEST), true,

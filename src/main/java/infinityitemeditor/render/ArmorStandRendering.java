@@ -3,8 +3,8 @@ package infinityitemeditor.render;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import infinityitemeditor.InfinityItemEditor;
+import infinityitemeditor.compat.McCompat;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperties;
 import net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperty;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
@@ -14,6 +14,9 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.TypedEntityData;
 import org.jspecify.annotations.Nullable;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * The armor stand item properties (the original's ArmorStandRendering, whose nobaseplate and
@@ -52,10 +55,17 @@ public final class ArmorStandRendering {
         }
     }
 
+    /** The properties by id, in the order they are registered. */
+    public static Map<Identifier, MapCodec<? extends ConditionalItemModelProperty>> properties() {
+        Map<Identifier, MapCodec<? extends ConditionalItemModelProperty>> properties = new LinkedHashMap<>();
+        properties.put(id("nobaseplate"), EntityFlag.NO_BASE_PLATE);
+        properties.put(id("showarms"), EntityFlag.SHOW_ARMS);
+        properties.put(id("entity_flag"), EntityFlag.MAP_CODEC);
+        return properties;
+    }
+
     public static void register() {
-        ConditionalItemModelProperties.ID_MAPPER.put(id("nobaseplate"), EntityFlag.NO_BASE_PLATE);
-        ConditionalItemModelProperties.ID_MAPPER.put(id("showarms"), EntityFlag.SHOW_ARMS);
-        ConditionalItemModelProperties.ID_MAPPER.put(id("entity_flag"), EntityFlag.MAP_CODEC);
+        McCompat.registerConditionalProperties(properties());
     }
 
     private static Identifier id(String path) {

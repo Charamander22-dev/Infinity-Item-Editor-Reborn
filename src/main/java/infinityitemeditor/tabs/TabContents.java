@@ -77,6 +77,237 @@ final class TabContents {
         }
     }
 
+    // ---------------------------------------------------------------- survival-unobtainable
+
+    /** Items survival never gives you (only creative, commands or world generation). */
+    private static final String[] UNOBTAINABLE_ITEMS = {
+            "bedrock", "end_portal_frame", "reinforced_deepslate", "budding_amethyst", "farmland", "dirt_path", "frogspawn",
+            "chorus_plant", "spawner", "trial_spawner", "vault", "suspicious_sand", "suspicious_gravel", "petrified_oak_slab",
+            "infested_stone", "infested_cobblestone", "infested_stone_bricks", "infested_mossy_stone_bricks",
+            "infested_cracked_stone_bricks", "infested_chiseled_stone_bricks", "infested_deepslate",
+            "command_block", "chain_command_block", "repeating_command_block", "command_block_minecart",
+            "barrier", "light", "structure_block", "structure_void", "jigsaw", "test_block", "test_instance_block",
+            "debug_stick", "knowledge_book", "player_head", "dragon_egg"
+    };
+
+    /** {egg, entity_data, name}: mobs and mob states no egg or natural spawn gives you. */
+    private static final String[][] SPECIAL_MOBS = {
+            {"zombie_spawn_egg", "{id:\"minecraft:giant\"}", "&fGiant"},
+            {"pillager_spawn_egg", "{id:\"minecraft:illusioner\"}", "&fIllusioner"},
+            {"creeper_spawn_egg", "{id:\"minecraft:creeper\",powered:1b}", "&bCharged Creeper"},
+            {"creeper_spawn_egg", "{id:\"minecraft:creeper\",ignited:1b}", "&cLit Creeper"},
+            {"rabbit_spawn_egg", "{id:\"minecraft:rabbit\",RabbitType:99}", "&cThe Killer Bunny"},
+            {"skeleton_horse_spawn_egg", "{id:\"minecraft:skeleton_horse\",SkeletonTrap:1b}", "&7Skeleton Trap Horse"},
+            {"chicken_spawn_egg", "{id:\"minecraft:chicken\",IsChickenJockey:1b,Passengers:[{id:\"minecraft:zombie\",IsBaby:1b}]}", "&2Chicken Jockey"},
+            {"spider_spawn_egg", "{id:\"minecraft:spider\",Passengers:[{id:\"minecraft:skeleton\"}]}", "&8Spider Jockey"},
+            {"strider_spawn_egg", "{id:\"minecraft:strider\",Passengers:[{id:\"minecraft:zombified_piglin\"}]}", "&6Strider Jockey"},
+            {"vindicator_spawn_egg", "{id:\"minecraft:vindicator\",Johnny:1b}", "&cJohnny"},
+            {"sheep_spawn_egg", "{id:\"minecraft:sheep\",CustomName:\"jeb_\"}", "&djeb_ Sheep"},
+            {"rabbit_spawn_egg", "{id:\"minecraft:rabbit\",CustomName:\"Toast\"}", "&fToast"},
+            {"cow_spawn_egg", "{id:\"minecraft:cow\",CustomName:\"Dinnerbone\"}", "&fDinnerbone Cow"},
+            {"sheep_spawn_egg", "{id:\"minecraft:sheep\",Color:6b}", "&dPink Sheep"},
+            {"zombie_spawn_egg", "{id:\"minecraft:zombie\",IsBaby:1b,Passengers:[{id:\"minecraft:chicken\"}]}", "&2Baby Zombie on a Chicken"},
+            {"armor_stand", "{id:\"minecraft:armor_stand\",Invisible:1b}", "&7Invisible Armor Stand"},
+            {"armor_stand", "{id:\"minecraft:armor_stand\",Small:1b,ShowArms:1b}", "&7Small Armor Stand"},
+            {"armor_stand", "{id:\"minecraft:armor_stand\",Marker:1b,Invisible:1b}", "&7Marker Armor Stand"},
+    };
+
+    /** {block, loot table}: suspicious blocks as they generate in each structure. */
+    private static final String[][] SUSPICIOUS = {
+            {"suspicious_sand", "minecraft:archaeology/desert_pyramid"},
+            {"suspicious_sand", "minecraft:archaeology/desert_well"},
+            {"suspicious_sand", "minecraft:archaeology/ocean_ruin_warm"},
+            {"suspicious_gravel", "minecraft:archaeology/ocean_ruin_cold"},
+            {"suspicious_gravel", "minecraft:archaeology/trail_ruins_common"},
+            {"suspicious_gravel", "minecraft:archaeology/trail_ruins_rare"},
+    };
+
+    private static final Item[] POTION_FORMS = {Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION, Items.TIPPED_ARROW};
+    private static final String[] POTION_FORM_NAMES = {"Potion of ", "Splash Potion of ", "Lingering Potion of ", "Arrow of "};
+
+    /**
+     * Everything survival cannot give you: blocks you cannot pick up, a potion for every effect no
+     * brewing gives, stews of every effect, every painting, a spawner for every mob, special mobs
+     * and suspicious blocks with their loot.
+     */
+    static void unobtainable(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
+        for (String id : UNOBTAINABLE_ITEMS) out.accept(preset(params, id, "{}"));
+        for (String[] mob : SPECIAL_MOBS) {
+            ItemStack egg = preset(params, mob[0], "{\"minecraft:entity_data\":" + mob[1] + "}");
+            if (!egg.isEmpty()) out.accept(name(egg, mob[2]));
+        }
+
+        // Potions of effects no brewing gives (plus luck, which has a potion but no recipe), in every form.
+        params.holders().lookup(Registries.MOB_EFFECT).ifPresent(effects -> {
+            Set<String> brewable = new HashSet<>();
+            params.holders().lookup(Registries.POTION).ifPresent(potions -> potions.listElements().forEach(p -> {
+                if (ItemData.holderId(p).equals("minecraft:luck")) return;
+                for (var e : p.value().getEffects()) brewable.add(ItemData.holderId(e.getEffect()));
+            }));
+            effects.listElements().forEach(effect -> {
+                if (brewable.contains(ItemData.holderId(effect))) return;
+                int duration = effect.value().isInstantaneous() ? 1 : 3600;
+                for (int i = 0; i < POTION_FORMS.length; i++) {
+                    ItemStack potion = new ItemStack(POTION_FORMS[i]);
+                    potion.set(DataComponents.POTION_CONTENTS, new net.minecraft.world.item.alchemy.PotionContents(Optional.empty(), Optional.empty(),
+                            List.of(new net.minecraft.world.effect.MobEffectInstance(effect, duration, 0)), Optional.empty()));
+                    potion.set(DataComponents.ITEM_NAME, Component.literal(POTION_FORM_NAMES[i]).append(Component.translatable(effect.value().getDescriptionId())));
+                    out.accept(potion);
+                }
+            });
+            // Suspicious stew of every effect, not only the flowers' eight.
+            effects.listElements().forEach(effect -> {
+                ItemStack stew = new ItemStack(Items.SUSPICIOUS_STEW);
+                stew.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, new net.minecraft.world.item.component.SuspiciousStewEffects(
+                        List.of(new net.minecraft.world.item.component.SuspiciousStewEffects.Entry(effect, effect.value().isInstantaneous() ? 1 : 200))));
+                stew.set(DataComponents.ITEM_NAME, Component.literal("Suspicious Stew of ").append(Component.translatable(effect.value().getDescriptionId())));
+                out.accept(stew);
+            });
+        });
+        params.holders().lookup(Registries.POTION).ifPresent(potions -> potions.listElements().forEach(p -> {
+            if (!ItemData.holderId(p).equals("minecraft:luck")) return;
+            for (Item form : POTION_FORMS) {
+                ItemStack luck = new ItemStack(form);
+                luck.set(DataComponents.POTION_CONTENTS, new net.minecraft.world.item.alchemy.PotionContents(p));
+                out.accept(luck);
+            }
+        }));
+
+        // Every painting, including the ones that never hang in the world on their own.
+        params.holders().lookup(Registries.PAINTING_VARIANT).ifPresent(variants -> variants.listElements().forEach(v -> {
+            ItemStack painting = new ItemStack(Items.PAINTING);
+            painting.set(DataComponents.PAINTING_VARIANT, v);
+            out.accept(painting);
+        }));
+
+        // A spawner for every mob that has a spawn egg, plus the two that have none.
+        Set<String> mobs = new java.util.LinkedHashSet<>();
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (!(item instanceof net.minecraft.world.item.SpawnEggItem)) continue;
+            try {
+                mobs.add(ItemData.entityTypeId(ItemData.entityType(new ItemStack(item), EntityTypes.PIG)));
+            } catch (RuntimeException ignored) {
+                // skip
+            }
+        }
+        mobs.add("minecraft:giant");
+        mobs.add("minecraft:illusioner");
+        for (String mob : mobs) {
+            ItemStack spawner = preset(params, "spawner", "{\"minecraft:block_entity_data\":{id:\"minecraft:mob_spawner\",SpawnData:{entity:{id:\"" + mob + "\"}}}}");
+            if (spawner.isEmpty()) continue;
+            Optional<net.minecraft.world.entity.EntityType<?>> type = ItemData.entityTypeById(mob);
+            Component mobName = type.<Component>map(t -> Component.translatable(t.getDescriptionId())).orElse(Component.literal(mob));
+            spawner.set(DataComponents.ITEM_NAME, Component.empty().append(mobName).append(" Spawner"));
+            out.accept(spawner);
+        }
+
+        // Suspicious blocks with their structure loot, and one with a diamond waiting inside.
+        for (String[] s : SUSPICIOUS) {
+            ItemStack block = preset(params, s[0], "{\"minecraft:block_entity_data\":{id:\"minecraft:brushable_block\",LootTable:\"" + s[1] + "\"}}");
+            if (block.isEmpty()) continue;
+            String where = s[1].substring(s[1].indexOf('/') + 1).replace('_', ' ');
+            block.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
+                    Component.literal("Loot: " + where).withStyle(s2 -> s2.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY)))));
+            out.accept(block);
+        }
+        for (String id : new String[]{"suspicious_sand", "suspicious_gravel"}) {
+            out.accept(name(preset(params, id, "{\"minecraft:block_entity_data\":{id:\"minecraft:brushable_block\",item:{id:\"minecraft:diamond\",count:1}}}"),
+                    "&bSuspicious " + (id.endsWith("sand") ? "Sand" : "Gravel") + " (Diamond)"));
+        }
+    }
+
+    // ---------------------------------------------------------------- block states
+
+    /** Combinations the per-property scan below cannot make: several properties at once. */
+    private static final String[][] STATE_COMBOS = {
+            {"minecraft:candle", "lit=true,candles=4"},
+            {"minecraft:sea_pickle", "pickles=4,waterlogged=false"},
+            {"minecraft:brown_mushroom_block", "north=false,south=false,east=false,west=false,up=false,down=false"},
+            {"minecraft:red_mushroom_block", "north=false,south=false,east=false,west=false,up=false,down=false"},
+            {"minecraft:mushroom_stem", "north=false,south=false,east=false,west=false,up=false,down=false"},
+            {"minecraft:chiseled_bookshelf", "slot_0_occupied=true,slot_1_occupied=true,slot_2_occupied=true,slot_3_occupied=true,slot_4_occupied=true,slot_5_occupied=true"},
+            {"minecraft:brewing_stand", "has_bottle_0=true,has_bottle_1=true,has_bottle_2=true"},
+            {"minecraft:creaking_heart", "creaking_heart_state=awake,natural=true"},
+            {"minecraft:glow_berries", "berries=true,age=25"},
+            {"minecraft:mangrove_propagule", "hanging=true,age=4"},
+            {"minecraft:pointed_dripstone", "thickness=tip_merge,vertical_direction=down"},
+    };
+
+    /** On/off states worth having the other way round. */
+    private static final Set<String> BOOLEAN_STATES = Set.of("lit", "open", "can_summon", "unstable", "extended", "eye", "snowy",
+            "ominous", "hanging", "conditional", "inverted", "enabled", "triggered", "signal_fire", "berries", "bloom", "shrieking",
+            "cracked", "crafting", "natural", "persistent", "attached", "disarmed", "tip", "map", "locked", "has_book", "has_record");
+    /** Blocks whose "powered" state is worth a variant (the rest are buttons, doors and plates). */
+    private static final Set<String> POWERED_BLOCKS = Set.of("minecraft:lever", "minecraft:lightning_rod", "minecraft:observer",
+            "minecraft:repeater", "minecraft:comparator", "minecraft:copper_bulb", "minecraft:exposed_copper_bulb",
+            "minecraft:weathered_copper_bulb", "minecraft:oxidized_copper_bulb", "minecraft:note_block", "minecraft:dispenser", "minecraft:dropper");
+    /** Number states: the variant takes the far end of the range (full, grown, charged...). */
+    private static final Set<String> NUMBER_STATES = Set.of("age", "bites", "candles", "eggs", "hatch", "layers", "level", "honey_level",
+            "moisture", "pickles", "charges", "hydration", "dusted", "flower_amount", "segment_amount", "stage", "power", "delay");
+    /** Mode states: every value gets its own variant. */
+    private static final Set<String> MODE_STATES = Set.of("mode", "tilt", "sculk_sensor_phase", "trial_spawner_state", "vault_state",
+            "creaking_heart_state", "copper_golem_pose", "attachment", "potent_sulfur_state", "leaves", "thickness", "orientation");
+
+    /**
+     * Every block item in states survival never gives you: lit, open, grown, filled, charged,
+     * double slabs, every mode... found from the blocks' own properties, so new blocks and other
+     * mods' blocks are covered too. Each carries a gray lore line naming its state.
+     */
+    static void blockStates(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
+        Set<String> done = new HashSet<>();
+        for (String[] combo : STATE_COMBOS) {
+            if (done.add(combo[0] + "|" + combo[1])) variant(params, out, combo[0], combo[1]);
+        }
+        for (net.minecraft.world.level.block.Block block : BuiltInRegistries.BLOCK) {
+            if (!(block.asItem() instanceof net.minecraft.world.item.BlockItem blockItem) || blockItem.getBlock() != block) continue;
+            String id = BuiltInRegistries.ITEM.getKey(blockItem).toString();
+            if (id.equals("minecraft:light")) continue; // all 16 levels are in the hidden tab
+            BlockState def = block.defaultBlockState();
+            for (net.minecraft.world.level.block.state.properties.Property<?> p : block.getStateDefinition().getProperties()) {
+                for (String value : interestingValues(id, def, p)) {
+                    String state = p.getName() + "=" + value;
+                    if (done.add(id + "|" + state)) variant(params, out, id, state);
+                }
+            }
+        }
+    }
+
+    private static <T extends Comparable<T>> List<String> interestingValues(String blockId, BlockState def,
+                                                                            net.minecraft.world.level.block.state.properties.Property<T> p) {
+        List<String> out = new ArrayList<>();
+        String name = p.getName();
+        T current = def.getValue(p);
+        List<T> values = new ArrayList<>(p.getPossibleValues());
+        if (p instanceof net.minecraft.world.level.block.state.properties.BooleanProperty) {
+            if (BOOLEAN_STATES.contains(name) || (name.equals("powered") && POWERED_BLOCKS.contains(blockId))) {
+                out.add(p.getName(Boolean.TRUE.equals(current) ? (T) Boolean.FALSE : (T) Boolean.TRUE));
+            }
+        } else if (p instanceof net.minecraft.world.level.block.state.properties.IntegerProperty) {
+            if (NUMBER_STATES.contains(name) && values.size() > 1) {
+                T far = current.equals(values.getLast()) ? values.getFirst() : values.getLast();
+                out.add(p.getName(far));
+            }
+        } else if (current instanceof net.minecraft.world.level.block.state.properties.SlabType) {
+            out.add("double");
+        } else if (MODE_STATES.contains(name)) {
+            for (T v : values) if (!v.equals(current)) out.add(p.getName(v));
+        }
+        return out;
+    }
+
+    /** The block item with a block_state, and a gray lore line naming the state. */
+    private static void variant(CreativeModeTab.ItemDisplayParameters params, SafeOutput out, String id, String state) {
+        StringBuilder props = new StringBuilder();
+        for (String pair : state.split(",")) {
+            int eq = pair.indexOf('=');
+            if (props.length() > 0) props.append(',');
+            props.append(pair, 0, eq).append(":\"").append(pair.substring(eq + 1)).append('"');
+        }
+        String lore = state.replace(",", ", ").replace("=", ": ");
+        out.accept(presetFull(params, id.contains(":") ? id : "minecraft:" + id, "{\"minecraft:block_state\":{" + props + "},"
+                + "\"minecraft:lore\":[{text:\"" + lore + "\",color:\"gray\",italic:false}]}"));
+    }
+
     // ---------------------------------------------------------------- nearby blocks
 
     static void nearbyBlocks(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
@@ -103,7 +334,7 @@ final class TabContents {
                     Item item = state.getBlock().asItem();
                     if (state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) {
                         if (!state.getFluidState().isSource()) continue;
-                        item = state.getFluidState().getType().getBucket();
+                        item = infinityitemeditor.compat.McCompat.bucket(state.getFluidState().getType());
                     }
                     if (item == Items.AIR) continue;
                     if (state.hasBlockEntity()) {
@@ -377,7 +608,12 @@ final class TabContents {
 
     /** An item from its id and an SNBT compound of components. Empty if either is invalid. */
     static ItemStack preset(CreativeModeTab.ItemDisplayParameters params, String id, String components) {
-        String snbt = "{id:\"minecraft:" + id + "\",count:1,components:" + components + "}";
+        return presetFull(params, "minecraft:" + id, components);
+    }
+
+    /** As {@link #preset}, with a namespaced id. */
+    static ItemStack presetFull(CreativeModeTab.ItemDisplayParameters params, String id, String components) {
+        String snbt = "{id:\"" + id + "\",count:1,components:" + components + "}";
         try {
             var tag = ItemData.parseSnbt(snbt).result();
             if (tag.isEmpty()) return ItemStack.EMPTY;

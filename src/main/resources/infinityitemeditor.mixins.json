@@ -3,12 +3,10 @@
 	"package": "infinityitemeditor.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"AbstractContainerScreenAccessor",
 		"ArmorSlotMixin",
 		"CreativeModeInventoryScreenAccessor",
 		"CreativeModeTabMixin",
 		"AvatarRendererMixin",
-		"BannerRendererMixin",
 		"BarrierBlockMixin",
 		"ChatFormattingMixin",
 		"CreativeModeInventoryScreenMixin",

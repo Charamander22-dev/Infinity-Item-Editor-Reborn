@@ -4,6 +4,7 @@ import infinityitemeditor.collection.LegacyCollections;
 import infinityitemeditor.collection.SavedItems;
 import infinityitemeditor.core.ItemActions;
 import infinityitemeditor.core.ItemData;
+import infinityitemeditor.core.Maths;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.ParentScreen;
 import infinityitemeditor.gui.style.StyleManager;
@@ -114,7 +115,7 @@ public class ItemSpawnerScreen extends ParentScreen {
             list.addAll(LegacyCollections.boxes());
             return list;
         }));
-        selected = Mth.clamp(selected, 0, collections.size() - 1);
+        selected = Maths.clamp(selected, 0, collections.size() - 1);
     }
 
     @Override
@@ -275,7 +276,7 @@ public class ItemSpawnerScreen extends ParentScreen {
 
         List<ItemStack> items = filtered();
         int maxRow = Math.max(0, (items.size() + cols - 1) / cols - rows);
-        scrollRow = Mth.clamp(scrollRow, 0, maxRow);
+        scrollRow = Maths.clamp(scrollRow, 0, maxRow);
         ItemStack hovered = null;
         int start = scrollRow * cols;
         for (int i = 0; i < rows * cols && start + i < items.size(); i++) {
@@ -327,7 +328,7 @@ public class ItemSpawnerScreen extends ParentScreen {
             if (GuiUtil.hasControlDown()) {
                 // Ctrl + wheel: bigger or smaller items, keeping the top items in view.
                 int first = scrollRow * cols;
-                zoom = Mth.clamp(itemScale + (float) Math.signum(scrollY) * 0.5f, 1f, 6f);
+                zoom = Maths.clamp(itemScale + (float) Math.signum(scrollY) * 0.5f, 1f, 6f);
                 rebuildWidgets();
                 scrollRow = first / Math.max(1, cols);
                 return true;

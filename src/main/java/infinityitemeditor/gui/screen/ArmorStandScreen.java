@@ -2,6 +2,7 @@ package infinityitemeditor.gui.screen;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import infinityitemeditor.InfinityItemEditor;
+import infinityitemeditor.compat.McCompat;
 import infinityitemeditor.core.ItemData;
 import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.GuiUtil;
@@ -260,7 +261,7 @@ public class ArmorStandScreen extends ItemEditScreen {
             boolean dragged = draggingPreview || dragYaw != 0;
             int lookX = dragged ? (int) ((boxX1 + boxX2) / 2 + dragYaw) : mouseX;
             int lookY = dragged ? (boxY1 + boxY2) / 2 - size : mouseY;
-            InventoryScreen.extractEntityInInventoryFollowsMouse(g, boxX1, boxY1, boxX2, boxY2, size, 0.0625f, lookX, lookY, preview);
+            McCompat.entityFollowsMouse(g, boxX1, boxY1, boxX2, boxY2, size, 0.0625f, lookX, lookY, preview);
         }
         // DisabledSlots grid: a row per action, a column per slot.
         int disabled = disabledSlots();

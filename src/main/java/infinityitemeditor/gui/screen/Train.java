@@ -2,7 +2,7 @@ package infinityitemeditor.gui.screen;
 
 import infinityitemeditor.InfinityItemEditor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import infinityitemeditor.compat.McCompat;
 import net.minecraft.resources.Identifier;
 
 import java.util.concurrent.ThreadLocalRandom;
@@ -40,7 +40,7 @@ final class Train {
         float pos = frames * speed - TEX_W;
         if (pos > screenWidth * 5) return false;
         int w = TEX_W / 5, h = TEX_H / 5;
-        g.blit(RenderPipelines.GUI_TEXTURED, texture, (int) pos / 5, 1, 0, 0, w, h, w, h, color);
+        g.blit(McCompat.GUI_TEXTURED, texture, (int) pos / 5, 1, 0, 0, w, h, w, h, color);
         return true;
     }
 }

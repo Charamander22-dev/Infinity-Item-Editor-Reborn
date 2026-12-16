@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import infinityitemeditor.compat.McCompat;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -132,12 +132,12 @@ public class ArmorStandEquipScreen extends ItemEditScreen {
     }
 
     private void extractPanel(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        g.blit(RenderPipelines.GUI_TEXTURED, INVENTORY_LOCATION, left, top, 0, 0, IMAGE_W, IMAGE_H, 256, 256);
+        g.blit(McCompat.GUI_TEXTURED, INVENTORY_LOCATION, left, top, 0, 0, IMAGE_W, IMAGE_H, 256, 256);
         if (minecraft.player != null) {
-            InventoryScreen.extractEntityInInventoryFollowsMouse(g, left + 26, top + 8, left + 75, top + 78, 30, 0.0625f, mouseX, mouseY, minecraft.player);
+            McCompat.entityFollowsMouse(g, left + 26, top + 8, left + 75, top + 78, 30, 0.0625f, mouseX, mouseY, minecraft.player);
         }
         if (stand != null) {
-            InventoryScreen.extractEntityInInventoryFollowsMouse(g, left + 101, top + 8, left + 150, top + 78, 30, 0.0625f, mouseX, mouseY, stand);
+            McCompat.entityFollowsMouse(g, left + 101, top + 8, left + 150, top + 78, 30, 0.0625f, mouseX, mouseY, stand);
         }
     }
 
@@ -151,8 +151,8 @@ public class ArmorStandEquipScreen extends ItemEditScreen {
             int x = left + slot.x(), y = top + slot.y();
             ItemStack item = itemIn(slot);
             if (item.isEmpty()) {
-                if (slot.sprite() != null) g.blitSprite(RenderPipelines.GUI_TEXTURED, slot.sprite(), x, y, 16, 16);
-                else if (slot.texture() != null) g.blit(RenderPipelines.GUI_TEXTURED, slot.texture(), x, y, 0, 0, 16, 16, 16, 16);
+                if (slot.sprite() != null) g.blitSprite(McCompat.GUI_TEXTURED, slot.sprite(), x, y, 16, 16);
+                else if (slot.texture() != null) g.blit(McCompat.GUI_TEXTURED, slot.texture(), x, y, 0, 0, 16, 16, 16, 16);
             } else {
                 g.item(item, x, y);
                 g.itemDecorations(font, item, x, y);
