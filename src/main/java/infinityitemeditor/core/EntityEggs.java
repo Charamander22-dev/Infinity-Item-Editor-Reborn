@@ -40,8 +40,13 @@ public final class EntityEggs {
         Optional<Holder<Item>> egg = SpawnEggItem.byId(type);
         if (egg.isEmpty()) return false;
         Component name = target.getName();
+        Component customName = target.getCustomName();
         mc.getConnection().getDebugQueryHandler().queryEntityTag(target.getId(), tag -> {
             ItemStack stack = new ItemStack(egg.get());
+            // A named mob gives an egg with its name, shown as the mob shows it (not in italics).
+            if (customName != null) {
+                stack.set(DataComponents.CUSTOM_NAME, customName.copy().withStyle(style -> style.withItalic(false)));
+            }
             if (tag != null) {
                 CompoundTag data = tag.copy();
                 for (String key : new ArrayList<>(data.keySet())) {
