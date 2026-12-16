@@ -351,8 +351,7 @@ public final class ComponentSchemas {
                 b("NoAI", "No AI", "", false, false), b("Silent", "Silent", "", false, false),
                 b("NoGravity", "No gravity", "", false, false), b("Glowing", "Glowing", "", false, false),
                 b("Invulnerable", "Invulnerable", "", false, false), f("Health", "Health", "", false, 3.0, 0, 1024),
-                i("Age", "Age (ticks)", "Negative: a baby.", false, 0, NO, NO),
-                i("Variant", "Variant", "Tropical fish pattern number, axolotl color...", false, 0, NO, NO)));
+                i("Age", "Age (ticks)", "Negative: a baby.", false, 0, NO, NO)));
         OBJECTS.put(DataComponents.BLOCK_ENTITY_DATA, schema(
                 id("id", "Block entity", "Which block entity the data is for.", true, "block entity", "minecraft:chest"),
                 t("CustomName", "Name", "Name of the container.", false, ""),
@@ -380,6 +379,44 @@ public final class ComponentSchemas {
         VALUES.put(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, b("", "Glint", "Force the enchantment shine on or off.", true, true));
         VALUES.put(DataComponents.BASE_COLOR, e("", "Base color", "", true, "white", dyes()));
         VALUES.put(DataComponents.DYE, e("", "Dye color", "", true, "white", dyes()));
+
+        // Mob variants: on spawn eggs, buckets and paintings the mob (or painting) comes out as this.
+        String mob = "The mob that comes out of this item looks like this.";
+        VALUES.put(DataComponents.AXOLOTL_VARIANT, e("", "Axolotl color", mob, true, "lucy", names(net.minecraft.world.entity.animal.axolotl.Axolotl.Variant.values())));
+        VALUES.put(DataComponents.FOX_VARIANT, e("", "Fox variant", mob, true, "red", names(net.minecraft.world.entity.animal.fox.Fox.Variant.values())));
+        VALUES.put(DataComponents.SALMON_SIZE, e("", "Salmon size", mob, true, "medium", names(net.minecraft.world.entity.animal.fish.Salmon.Variant.values())));
+        VALUES.put(DataComponents.PARROT_VARIANT, e("", "Parrot variant", mob, true, "red_blue", names(net.minecraft.world.entity.animal.parrot.Parrot.Variant.values())));
+        VALUES.put(DataComponents.TROPICAL_FISH_PATTERN, e("", "Tropical fish pattern", mob, true, "kob", names(net.minecraft.world.entity.animal.fish.TropicalFish.Pattern.values())));
+        VALUES.put(DataComponents.TROPICAL_FISH_BASE_COLOR, e("", "Tropical fish body color", mob, true, "white", dyes()));
+        VALUES.put(DataComponents.TROPICAL_FISH_PATTERN_COLOR, e("", "Tropical fish pattern color", mob, true, "white", dyes()));
+        VALUES.put(DataComponents.MOOSHROOM_VARIANT, e("", "Mooshroom variant", mob, true, "red", names(net.minecraft.world.entity.animal.cow.MushroomCow.Variant.values())));
+        VALUES.put(DataComponents.RABBIT_VARIANT, e("", "Rabbit variant", mob, true, "brown", names(net.minecraft.world.entity.animal.rabbit.Rabbit.Variant.values())));
+        VALUES.put(DataComponents.HORSE_VARIANT, e("", "Horse color", mob, true, "white", names(net.minecraft.world.entity.animal.equine.Variant.values())));
+        VALUES.put(DataComponents.LLAMA_VARIANT, e("", "Llama color", mob, true, "creamy", names(net.minecraft.world.entity.animal.equine.Llama.Variant.values())));
+        VALUES.put(DataComponents.WOLF_COLLAR, e("", "Wolf collar", mob, true, "red", dyes()));
+        VALUES.put(DataComponents.CAT_COLLAR, e("", "Cat collar", mob, true, "red", dyes()));
+        VALUES.put(DataComponents.SHEEP_COLOR, e("", "Sheep wool color", mob, true, "white", dyes()));
+        VALUES.put(DataComponents.SHULKER_COLOR, e("", "Shulker color", mob, true, "purple", dyes()));
+        VALUES.put(DataComponents.VILLAGER_VARIANT, id("", "Villager type", mob, true, "villager type", "minecraft:plains"));
+        VALUES.put(DataComponents.PAINTING_VARIANT, id("", "Painting", "The painting it places.", true, "painting", "minecraft:kebab"));
+        VALUES.put(DataComponents.WOLF_VARIANT, id("", "Wolf variant", mob, true, "wolf variant", "minecraft:pale"));
+        VALUES.put(DataComponents.WOLF_SOUND_VARIANT, id("", "Wolf sound", mob, true, "wolf sound", "minecraft:classic"));
+        VALUES.put(DataComponents.CAT_VARIANT, id("", "Cat variant", mob, true, "cat variant", "minecraft:tabby"));
+        VALUES.put(DataComponents.CAT_SOUND_VARIANT, id("", "Cat sound", mob, true, "cat sound", "minecraft:classic"));
+        VALUES.put(DataComponents.FROG_VARIANT, id("", "Frog variant", mob, true, "frog variant", "minecraft:temperate"));
+        VALUES.put(DataComponents.PIG_VARIANT, id("", "Pig variant", mob, true, "pig variant", "minecraft:temperate"));
+        VALUES.put(DataComponents.PIG_SOUND_VARIANT, id("", "Pig sound", mob, true, "pig sound", "minecraft:classic"));
+        VALUES.put(DataComponents.COW_VARIANT, id("", "Cow variant", mob, true, "cow variant", "minecraft:temperate"));
+        VALUES.put(DataComponents.COW_SOUND_VARIANT, id("", "Cow sound", mob, true, "cow sound", "minecraft:classic"));
+        VALUES.put(DataComponents.CHICKEN_VARIANT, id("", "Chicken variant", mob, true, "chicken variant", "minecraft:temperate"));
+        VALUES.put(DataComponents.CHICKEN_SOUND_VARIANT, id("", "Chicken sound", mob, true, "chicken sound", "minecraft:classic"));
+        VALUES.put(DataComponents.ZOMBIE_NAUTILUS_VARIANT, id("", "Zombie nautilus variant", mob, true, "zombie nautilus variant", "minecraft:temperate"));
+    }
+
+    private static String[] names(net.minecraft.util.StringRepresentable[] values) {
+        String[] out = new String[values.length];
+        for (int k = 0; k < values.length; k++) out[k] = values[k].getSerializedName();
+        return out;
     }
 
     private static String[] dyes() {

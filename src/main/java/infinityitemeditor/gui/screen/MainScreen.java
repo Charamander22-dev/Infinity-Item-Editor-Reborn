@@ -350,10 +350,13 @@ public class MainScreen extends ItemEditScreen {
                 java.util.function.Predicate<ItemStack> entity = s -> s.has(DataComponents.ENTITY_DATA)
                         || s.getItem() instanceof net.minecraft.world.item.SpawnEggItem;
                 list.add(new Entry("gui.entity", () -> new EntityScreen(this, session), entity));
-                list.add(new Entry("gui.variants", () -> new VariantScreen(this, session), entity));
+                list.add(new Entry("gui.variants", () -> new VariantScreen(this, session),
+                        entity.or(s -> s.getItem() instanceof net.minecraft.world.item.MobBucketItem)
+                                .or(is(net.minecraft.world.item.Items.PAINTING))));
                 list.add(new Entry("gui.armorstandeditor", () -> new ArmorStandScreen(this, session), is(net.minecraft.world.item.Items.ARMOR_STAND)));
                 list.add(new Entry("gui.armorstandequipment", () -> new ArmorStandEquipScreen(this, session), entity.or(is(net.minecraft.world.item.Items.ARMOR_STAND))));
                 list.add(new Entry("gui.container", () -> new ContainerScreen(this, session), has(DataComponents.CONTAINER)));
+                list.add(new Entry("gui.bundle", () -> new BundleScreen(this, session), has(DataComponents.BUNDLE_CONTENTS)));
                 list.add(new Entry("gui.genericblock", () -> new GenericBlockScreen(this, session), s -> s.getItem() instanceof net.minecraft.world.item.BlockItem));
                 list.add(new Entry("gui.entitydata", component(DataComponents.ENTITY_DATA), entity));
                 list.add(new Entry("gui.equippable", component(DataComponents.EQUIPPABLE), has(DataComponents.EQUIPPABLE)));

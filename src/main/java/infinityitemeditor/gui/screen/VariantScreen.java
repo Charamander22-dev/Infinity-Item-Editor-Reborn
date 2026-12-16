@@ -109,10 +109,59 @@ public class VariantScreen extends ItemEditScreen {
         return Component.literal(ItemData.componentId(type).getPath().replace('/', ' ').replace('_', ' '));
     }
 
+    private static boolean showAll;
+
+    /**
+     * The mob (or painting) this item makes, as an id path: a spawn egg's or entity_data's type,
+     * a mob bucket's fish or axolotl, a painting; null when the item makes none.
+     */
+    private String mob() {
+        net.minecraft.world.item.ItemStack s = stack();
+        if (s.has(DataComponents.ENTITY_DATA) || s.getItem() instanceof net.minecraft.world.item.SpawnEggItem) {
+            net.minecraft.world.entity.EntityType<?> type = ItemData.entityType(s, null);
+            if (type != null) return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+        }
+        String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
+        if (s.getItem() instanceof net.minecraft.world.item.MobBucketItem && id.endsWith("_bucket")) {
+            return id.substring(0, id.length() - "_bucket".length());
+        }
+        if (s.is(net.minecraft.world.item.Items.PAINTING)) return "painting";
+        return null;
+    }
+
+    /** The component's mob: "axolotl" for axolotl/variant; llamas, villagers and horses cover their kin. */
+    private static boolean belongsTo(DataComponentType<?> type, String mob) {
+        String path = ItemData.componentId(type).getPath();
+        int slash = path.indexOf('/');
+        if (slash < 0) return false;
+        String owner = path.substring(0, slash);
+        return owner.equals(mob)
+                || (owner.equals("llama") && mob.equals("trader_llama"))
+                || (owner.equals("villager") && mob.equals("zombie_villager"));
+    }
+
+    /** The rows for this item's mob, or every row when it has none (or "all" is on). */
+    private List<Row<?>> shown() {
+        String mob = mob();
+        if (showAll || mob == null) return rows;
+        List<Row<?>> mine = new ArrayList<>();
+        for (Row<?> row : rows) if (belongsTo(row.type(), mob)) mine.add(row);
+        return mine.isEmpty() ? rows : mine;
+    }
+
     @Override
     protected void init() {
         previewX = 10;
         previewY = 20;
+        List<Row<?>> rows = shown();
+        if (mob() != null) {
+            add(StyledButton.of(width - 110, 4, 100, 20,
+                    Component.translatable(showAll ? "gui.variants.thismob" : "gui.variants.all"), () -> {
+                        showAll = !showAll;
+                        page = 0;
+                        rebuildWidgets();
+                    }));
+        }
         int cols = width >= 420 ? 2 : 1;
         int gap = 6;
         int colW = Math.min(240, (width - 20 - gap * (cols - 1)) / cols);

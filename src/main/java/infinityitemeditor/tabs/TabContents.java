@@ -386,6 +386,139 @@ final class TabContents {
                 });
     }
 
+    // ---------------------------------------------------------------- mob variants
+
+    /**
+     * Every variant the game has, ready to take: an axolotl bucket per color, the 22 named
+     * tropical fish, salmon sizes, and a spawn egg per variant of every mob that has them (wolves,
+     * cats, frogs, pigs, cows, chickens, villager types, foxes, parrots, rabbits, horses, llamas,
+     * mooshrooms, sheep and shulker colors...). Each is named after its variant.
+     */
+    static void variants(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
+        for (var v : net.minecraft.world.entity.animal.axolotl.Axolotl.Variant.values()) {
+            variant(out, "axolotl_bucket", DataComponents.AXOLOTL_VARIANT, v, v.getSerializedName());
+        }
+        for (var v : net.minecraft.world.entity.animal.axolotl.Axolotl.Variant.values()) {
+            variant(out, "axolotl_spawn_egg", DataComponents.AXOLOTL_VARIANT, v, v.getSerializedName());
+        }
+        List<net.minecraft.world.entity.animal.fish.TropicalFish.Variant> fish = net.minecraft.world.entity.animal.fish.TropicalFish.COMMON_VARIANTS;
+        for (int i = 0; i < fish.size(); i++) {
+            var v = fish.get(i);
+            ItemStack bucket = itemOf("tropical_fish_bucket");
+            if (bucket.isEmpty()) break;
+            bucket.set(DataComponents.TROPICAL_FISH_PATTERN, v.pattern());
+            bucket.set(DataComponents.TROPICAL_FISH_BASE_COLOR, v.baseColor());
+            bucket.set(DataComponents.TROPICAL_FISH_PATTERN_COLOR, v.patternColor());
+            bucket.set(DataComponents.ITEM_NAME, Component.translatable(net.minecraft.world.entity.animal.fish.TropicalFish.getPredefinedName(i))
+                    .append(" ").append(Component.translatable("item.minecraft.bucket")));
+            out.accept(bucket);
+        }
+        for (var v : net.minecraft.world.entity.animal.fish.Salmon.Variant.values()) {
+            variant(out, "salmon_bucket", DataComponents.SALMON_SIZE, v, v.getSerializedName());
+        }
+        holders(out, "wolf_spawn_egg", DataComponents.WOLF_VARIANT, Registries.WOLF_VARIANT);
+        holders(out, "cat_spawn_egg", DataComponents.CAT_VARIANT, Registries.CAT_VARIANT);
+        holders(out, "frog_spawn_egg", DataComponents.FROG_VARIANT, Registries.FROG_VARIANT);
+        holders(out, "pig_spawn_egg", DataComponents.PIG_VARIANT, Registries.PIG_VARIANT);
+        holders(out, "cow_spawn_egg", DataComponents.COW_VARIANT, Registries.COW_VARIANT);
+        holders(out, "chicken_spawn_egg", DataComponents.CHICKEN_VARIANT, Registries.CHICKEN_VARIANT);
+        holders(out, "zombie_nautilus_spawn_egg", DataComponents.ZOMBIE_NAUTILUS_VARIANT, Registries.ZOMBIE_NAUTILUS_VARIANT);
+        holders(out, "villager_spawn_egg", DataComponents.VILLAGER_VARIANT, Registries.VILLAGER_TYPE);
+        holders(out, "zombie_villager_spawn_egg", DataComponents.VILLAGER_VARIANT, Registries.VILLAGER_TYPE);
+        for (var v : net.minecraft.world.entity.animal.fox.Fox.Variant.values()) variant(out, "fox_spawn_egg", DataComponents.FOX_VARIANT, v, v.getSerializedName());
+        for (var v : net.minecraft.world.entity.animal.parrot.Parrot.Variant.values()) variant(out, "parrot_spawn_egg", DataComponents.PARROT_VARIANT, v, v.getSerializedName());
+        for (var v : net.minecraft.world.entity.animal.rabbit.Rabbit.Variant.values()) variant(out, "rabbit_spawn_egg", DataComponents.RABBIT_VARIANT, v, v.getSerializedName());
+        for (var v : net.minecraft.world.entity.animal.equine.Variant.values()) variant(out, "horse_spawn_egg", DataComponents.HORSE_VARIANT, v, v.getSerializedName());
+        for (var v : net.minecraft.world.entity.animal.equine.Llama.Variant.values()) {
+            variant(out, "llama_spawn_egg", DataComponents.LLAMA_VARIANT, v, v.getSerializedName());
+            variant(out, "trader_llama_spawn_egg", DataComponents.LLAMA_VARIANT, v, v.getSerializedName());
+        }
+        for (var v : net.minecraft.world.entity.animal.cow.MushroomCow.Variant.values()) variant(out, "mooshroom_spawn_egg", DataComponents.MOOSHROOM_VARIANT, v, v.getSerializedName());
+        for (var c : net.minecraft.world.item.DyeColor.values()) variant(out, "sheep_spawn_egg", DataComponents.SHEEP_COLOR, c, c.getSerializedName());
+        for (var c : net.minecraft.world.item.DyeColor.values()) variant(out, "shulker_spawn_egg", DataComponents.SHULKER_COLOR, c, c.getSerializedName());
+    }
+
+    private static ItemStack itemOf(String id) {
+        return ItemData.itemById("minecraft:" + id).map(ItemStack::new).orElse(ItemStack.EMPTY);
+    }
+
+    /** The item with one variant set and named after it: "Blue Axolotl Bucket". */
+    private static <T> void variant(SafeOutput out, String itemId, net.minecraft.core.component.DataComponentType<T> type, T value, String label) {
+        ItemStack stack = itemOf(itemId);
+        if (stack.isEmpty()) return;
+        try {
+            Component base = stack.getHoverName();
+            stack.set(type, value);
+            stack.set(DataComponents.ITEM_NAME, Component.literal(pretty(label) + " ").append(base));
+            out.accept(stack);
+        } catch (RuntimeException e) {
+            // A variant this version does not have.
+        }
+    }
+
+    private static <T> void holders(SafeOutput out, String itemId, net.minecraft.core.component.DataComponentType<Holder<T>> type,
+                                    net.minecraft.resources.ResourceKey<? extends net.minecraft.core.Registry<? extends T>> registry) {
+        List<Holder<T>> all = new ArrayList<>(ItemData.<T>holders(registry));
+        all.sort((a, b) -> ItemData.holderId(a).compareTo(ItemData.holderId(b)));
+        for (Holder<T> h : all) {
+            String id = ItemData.holderId(h);
+            variant(out, itemId, type, h, id.substring(id.indexOf(':') + 1));
+        }
+    }
+
+    /** "red_blue" -> "Red Blue". */
+    private static String pretty(String id) {
+        StringBuilder b = new StringBuilder();
+        for (String part : id.split("[_/]")) {
+            if (part.isEmpty()) continue;
+            if (b.length() > 0) b.append(' ');
+            b.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+        }
+        return b.toString();
+    }
+
+    // ---------------------------------------------------------------- nearby players
+
+    /**
+     * Each nearby player's head (named), then their items: what they hold and wear, or with op
+     * their whole inventory and ender chest, fetched from the server when the tab opens.
+     */
+    static void nearbyPlayers(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        LocalPlayer self = mc.player;
+        if (level == null || self == null) return;
+        List<net.minecraft.world.entity.player.Player> players = new ArrayList<>();
+        for (net.minecraft.world.entity.player.Player p : level.players()) {
+            if (p != self && p.distanceToSqr(self) <= 128 * 128) players.add(p);
+        }
+        players.sort((a, b) -> Double.compare(a.distanceToSqr(self), b.distanceToSqr(self)));
+        for (net.minecraft.world.entity.player.Player p : players) {
+            try {
+                ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+                head.set(DataComponents.PROFILE, p.getProfile());
+                head.set(DataComponents.CUSTOM_NAME, Component.literal(p.getName().getString())
+                        .withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.YELLOW)));
+                out.accept(head);
+                infinityitemeditor.core.InventoryCopy.Snapshot full = infinityitemeditor.core.InventoryCopy.fetched(p.getUUID());
+                if (full != null) {
+                    for (ItemStack s : full.inventory()) out.accept(s, s.getCount());
+                    for (ItemStack s : full.ender()) out.accept(s, s.getCount());
+                } else {
+                    for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) {
+                        ItemStack s = p.getItemBySlot(slot);
+                        out.accept(s, s.getCount());
+                    }
+                }
+            } catch (RuntimeException e) {
+                // One odd player must not hide the others.
+            }
+        }
+        if (!players.isEmpty()) {
+            infinityitemeditor.core.InventoryCopy.fetchAll(mc, players, ModTabs::refreshNearbyPlayers);
+        }
+    }
+
     // ---------------------------------------------------------------- loaded block entities
 
     static void loadedBlockEntities(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {

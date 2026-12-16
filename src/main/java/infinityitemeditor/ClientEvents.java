@@ -35,6 +35,7 @@ public final class ClientEvents {
     private static KeyMapping saveItem;
     private static KeyMapping pickData;
     private static KeyMapping makeKey;
+    private static KeyMapping copyInventory;
 
     private ClientEvents() {
     }
@@ -52,6 +53,8 @@ public final class ClientEvents {
         pickData = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.pickdata", InputConstants.KEY_N, CATEGORY));
         // Gives a key that opens the locked container (shulker box, chest...) held in the main hand.
         makeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.makekey", InputConstants.KEY_J, CATEGORY));
+        // Copies the looked-at player's (or mob's) items into shulker boxes; full inventory with op.
+        copyInventory = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.copyinventory", InputConstants.KEY_O, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientEvents::tick);
         // As in the original, the keys also work while an inventory or container screen is open.
@@ -157,7 +160,11 @@ public final class ClientEvents {
             while (saveItem.consumeClick()) ;
             while (pickData.consumeClick()) ;
             while (makeKey.consumeClick()) ;
+            while (copyInventory.consumeClick()) ;
             return;
+        }
+        while (copyInventory.consumeClick()) {
+            if (mc.gui.screen() == null) infinityitemeditor.core.InventoryCopy.copy(mc);
         }
         while (makeKey.consumeClick()) {
             if (mc.gui.screen() != null) continue;

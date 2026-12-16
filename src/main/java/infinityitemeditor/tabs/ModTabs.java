@@ -59,6 +59,17 @@ public final class ModTabs {
         if (config.nearbyBlocksTabEnabled) {
             register("nearby_blocks", "itemGroup.nearbyblocks", () -> new ItemStack(Items.GRASS_BLOCK), true, TabContents::nearbyBlocks);
         }
+        if (config.variantsTabEnabled) {
+            register("mob_variants", "itemGroup.infinityitemeditor.variants", () -> {
+                ItemStack icon = new ItemStack(Items.AXOLOTL_BUCKET);
+                icon.set(net.minecraft.core.component.DataComponents.AXOLOTL_VARIANT, net.minecraft.world.entity.animal.axolotl.Axolotl.Variant.BLUE);
+                return icon;
+            }, true, TabContents::variants);
+        }
+        if (config.nearbyPlayersTabEnabled) {
+            nearbyPlayers = register("nearby_players", "itemGroup.infinityitemeditor.nearbyplayers", () -> new ItemStack(Items.PLAYER_HEAD), true,
+                    TabContents::nearbyPlayers);
+        }
         if (config.loadedBlockEntitiesTabEnabled) {
             register("loaded_block_entities", "itemGroup.tileentities",
                     () -> new ItemStack(infinityitemeditor.core.ItemData.itemById("minecraft:lime_shulker_box").orElse(Items.CHEST)), true, TabContents::loadedBlockEntities);
@@ -96,12 +107,23 @@ public final class ModTabs {
         refreshSaved();
     }
 
+    private static @org.jspecify.annotations.Nullable CreativeModeTab nearbyPlayers;
+
     /** Re-selects the Saved Items tab when it is open, so its contents match the file. */
     public static void refreshSaved() {
+        refreshIfOpen(saved);
+    }
+
+    /** Re-selects the Nearby Players tab when it is open, after the server sent inventories. */
+    public static void refreshNearbyPlayers() {
+        refreshIfOpen(nearbyPlayers);
+    }
+
+    private static void refreshIfOpen(@org.jspecify.annotations.Nullable CreativeModeTab tab) {
         Minecraft mc = Minecraft.getInstance();
-        if (saved != null && mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen creative
-                && infinityitemeditor.mixin.CreativeModeInventoryScreenAccessor.infinityitemeditor$selectedTab() == saved) {
-            ((infinityitemeditor.mixin.CreativeModeInventoryScreenAccessor) creative).infinityitemeditor$selectTab(saved);
+        if (tab != null && mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen creative
+                && infinityitemeditor.mixin.CreativeModeInventoryScreenAccessor.infinityitemeditor$selectedTab() == tab) {
+            ((infinityitemeditor.mixin.CreativeModeInventoryScreenAccessor) creative).infinityitemeditor$selectTab(tab);
         }
     }
 

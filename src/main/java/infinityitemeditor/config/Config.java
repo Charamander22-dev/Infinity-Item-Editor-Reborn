@@ -29,6 +29,10 @@ public class Config {
     public boolean nearbyBlocksTabEnabled = true;
     public int nearbyBlocksTabRadius = 16;
     public boolean loadedBlockEntitiesTabEnabled = true;
+    /** Items of nearby players: what they hold and wear, or (with op) their whole inventory. */
+    public boolean nearbyPlayersTabEnabled = true;
+    /** Every mob variant as a bucket or spawn egg (blue axolotls, cat breeds, named tropical fish...). */
+    public boolean variantsTabEnabled = true;
     public boolean savedItemsTabEnabled = true;
     public boolean hiddenItemsTabEnabled = true;
     public boolean presetsTabEnabled = true;
@@ -99,6 +103,8 @@ public class Config {
     /** Where the dummy panel was dragged to; -1 is the default spot (top right). */
     public int dummyX = -1;
     public int dummyY = -1;
+    /** What the 3D panel shows: 0 auto (the placed entity, armor on a stand, else the item), 1 the item, 2 an armor stand. */
+    public int dummyMode = 0;
     public int mainLeftTab = 0;
     public int mainRightTab = 0;
     public int activeStyle = 0;
