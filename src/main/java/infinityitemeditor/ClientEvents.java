@@ -37,6 +37,7 @@ public final class ClientEvents {
     private static KeyMapping makeKey;
     private static KeyMapping copyInventory;
     private static KeyMapping revealObfuscated;
+    private static KeyMapping settings;
 
     private ClientEvents() {
     }
@@ -58,10 +59,19 @@ public final class ClientEvents {
         copyInventory = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.copyinventory", InputConstants.KEY_O, CATEGORY));
         // Shows scrambled (obfuscated, §k) chat text as plain text; again scrambles it back.
         revealObfuscated = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.chatreveal", InputConstants.KEY_I, CATEGORY));
+        // The settings screen (also a button in the Escape menu): unbound, set it in Controls.
+        settings = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.settings", InputConstants.UNKNOWN.getValue(), CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientEvents::tick);
         // As in the original, the keys also work while an inventory or container screen is open.
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+            // The settings screen, from the Escape menu.
+            if (screen instanceof net.minecraft.client.gui.screens.PauseScreen) {
+                net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(
+                        infinityitemeditor.gui.widget.StyledButton.of(4, 4, 90, 20, Component.translatable("gui.settings.open"),
+                                () -> mc.gui.setScreen(new infinityitemeditor.gui.screen.SettingsScreen(screen))));
+                return;
+            }
             if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)) return;
             net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.afterKeyPress(screen).register((s, key) -> containerKey(mc, s, key));
         });
@@ -175,7 +185,12 @@ public final class ClientEvents {
             while (makeKey.consumeClick()) ;
             while (copyInventory.consumeClick()) ;
             while (revealObfuscated.consumeClick()) ;
+            while (settings.consumeClick()) ;
             return;
+        }
+        infinityitemeditor.core.PotionHitLog.tick(mc);
+        while (settings.consumeClick()) {
+            if (mc.gui.screen() == null) mc.gui.setScreen(new infinityitemeditor.gui.screen.SettingsScreen(null));
         }
         while (copyInventory.consumeClick()) {
             if (mc.gui.screen() == null) infinityitemeditor.core.InventoryCopy.copy(mc);

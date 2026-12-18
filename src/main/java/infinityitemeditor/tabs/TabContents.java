@@ -52,7 +52,7 @@ final class TabContents {
 
     // ---------------------------------------------------------------- hidden items
 
-    /** Every item that no other creative tab shows, plus a few useful variants of hidden things. */
+    /** Every item that no other creative tab shows, plus invisible/fixed item frames, all light levels, and no-item blocks. */
     static void hidden(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
         Set<Item> shown = new HashSet<>();
         for (CreativeModeTab tab : CreativeModeTabs.allTabs()) {
@@ -63,17 +63,79 @@ final class TabContents {
             if (item == Items.AIR || shown.contains(item)) continue;
             out.accept(new ItemStack(item));
         }
-        // As the original: "Invisible" + the item's own name, both translated.
-        for (String frameId : new String[]{"item_frame", "glow_item_frame"}) {
-            ItemStack frame = preset(params, frameId, "{\"minecraft:entity_data\":{id:\"minecraft:" + frameId + "\",Invisible:1b}}");
-            if (frame.isEmpty()) continue;
-            frame.set(DataComponents.CUSTOM_NAME, Component.empty().withStyle(s -> s.withItalic(false))
-                    .append(Component.translatable("item.tag.invisible")).append(" ")
-                    .append(Component.translatable("item.minecraft." + frameId)));
-            out.accept(frame);
+        addItemFrameVariants(params, out);
+        addLightLevels(out);
+        addNoSpawnEggEntities(params, out);
+        addNoItemBlockEggs(params, out);
+    }
+
+    /** Every EntityType in the registry that does not have its own spawn egg item (excluding player and fishing_bobber). */
+    private static void addNoSpawnEggEntities(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
+        Set<String> hasEgg = new HashSet<>();
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (!(item instanceof net.minecraft.world.item.SpawnEggItem)) continue;
+            try {
+                hasEgg.add(ItemData.entityTypeId(ItemData.entityType(new ItemStack(item), EntityTypes.PIG)));
+            } catch (RuntimeException ignored) {
+                // skip
+            }
         }
+        for (net.minecraft.world.entity.EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            String id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+            if (hasEgg.contains(id) || id.equals("minecraft:player") || id.equals("minecraft:fishing_bobber")) continue;
+            ItemStack egg = preset(params, "allay_spawn_egg", "{\"minecraft:entity_data\":{id:\"" + id + "\"}}");
+            if (egg.isEmpty()) continue;
+            egg.set(DataComponents.CUSTOM_NAME, Component.empty().withStyle(s -> s.withItalic(false))
+                    .append(Component.translatable(type.getDescriptionId()))
+                    .append(Component.literal(" Spawn Egg").withStyle(net.minecraft.ChatFormatting.GRAY)));
+            out.accept(egg);
+        }
+    }
+
+    private static void addItemFrameVariants(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
+        String[][] variants = {
+                {"Invisible:1b", "item.tag.invisible", ""},
+                {"Fixed:1b", null, "Fixed "},
+                {"Invisible:1b,Fixed:1b", "item.tag.invisible", "Fixed "},
+        };
+        for (String frameId : new String[]{"item_frame", "glow_item_frame"}) {
+            for (String[] v : variants) {
+                ItemStack frame = preset(params, frameId, "{\"minecraft:entity_data\":{id:\"minecraft:" + frameId + "\"," + v[0] + "}}");
+                if (frame.isEmpty()) continue;
+                var label = Component.empty().withStyle(s -> s.withItalic(false));
+                if (v[1] != null) label.append(Component.translatable(v[1])).append(" ");
+                if (!v[2].isEmpty()) label.append(v[2]);
+                label.append(Component.translatable("item.minecraft." + frameId));
+                frame.set(DataComponents.CUSTOM_NAME, label);
+                out.accept(frame);
+            }
+        }
+    }
+
+    private static void addLightLevels(SafeOutput out) {
         for (int level = 0; level <= 15; level++) {
-            out.accept(preset(params, "light", "{\"minecraft:block_state\":{level:\"" + level + "\"}}"));
+            ItemStack light = new ItemStack(Items.LIGHT);
+            light.set(DataComponents.BLOCK_STATE, new net.minecraft.world.item.component.BlockItemStateProperties(Map.of("level", String.valueOf(level))));
+            light.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
+                    Component.literal("level: " + level).withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY)))));
+            out.accept(light);
+        }
+    }
+
+    /** Every block in the registry that has no item form (water, lava, portals, fire, potted plants, etc.) as a falling-block egg. */
+    private static void addNoItemBlockEggs(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
+        for (net.minecraft.world.level.block.Block block : BuiltInRegistries.BLOCK) {
+            if (block.asItem() != Items.AIR) continue;
+            var key = BuiltInRegistries.BLOCK.getKey(block);
+            String id = key.toString();
+            if (id.equals("minecraft:air") || id.equals("minecraft:cave_air") || id.equals("minecraft:void_air")) continue;
+            ItemStack egg = preset(params, "ghast_spawn_egg",
+                    "{\"minecraft:entity_data\":{id:\"minecraft:falling_block\",Time:1,DropItem:0b,HurtEntities:0b,BlockState:{Name:\"" + id + "\"}}}");
+            if (egg.isEmpty()) continue;
+            egg.set(DataComponents.CUSTOM_NAME, Component.empty().withStyle(s -> s.withItalic(false))
+                    .append(block.getName())
+                    .append(Component.literal(" (Block)").withStyle(net.minecraft.ChatFormatting.GRAY)));
+            out.accept(egg);
         }
     }
 
@@ -90,27 +152,168 @@ final class TabContents {
             "debug_stick", "knowledge_book", "player_head", "dragon_egg"
     };
 
-    /** {egg, entity_data, name}: mobs and mob states no egg or natural spawn gives you. */
+    /** {egg, entity_data, name}: every special mob, boss, jockey, baby/age-locked, passive, and technical entity state. */
     private static final String[][] SPECIAL_MOBS = {
+            // Unspawnable / boss / combat states
             {"zombie_spawn_egg", "{id:\"minecraft:giant\"}", "&fGiant"},
             {"pillager_spawn_egg", "{id:\"minecraft:illusioner\"}", "&fIllusioner"},
+            {"pillager_spawn_egg", "{id:\"minecraft:pillager\",PatrolLeader:1b}", "&8Raid Captain Pillager"},
             {"creeper_spawn_egg", "{id:\"minecraft:creeper\",powered:1b}", "&bCharged Creeper"},
             {"creeper_spawn_egg", "{id:\"minecraft:creeper\",ignited:1b}", "&cLit Creeper"},
-            {"rabbit_spawn_egg", "{id:\"minecraft:rabbit\",RabbitType:99}", "&cThe Killer Bunny"},
+            {"creeper_spawn_egg", "{id:\"minecraft:creeper\",powered:1b,ExplosionRadius:10b}", "&4Supercharged Creeper"},
+            {"wither_spawn_egg", "{id:\"minecraft:wither\",Invul:880}", "&bShielded Invulnerable Wither"},
+            {"wither_spawn_egg", "{id:\"minecraft:wither_skull\",dangerous:1b}", "&9Blue Wither Skull"},
+            {"ender_dragon_spawn_egg", "{id:\"minecraft:ender_dragon\",DragonPhase:10}", "&5Hovering Ender Dragon"},
+            {"ender_dragon_spawn_egg", "{id:\"minecraft:ender_dragon\",DragonPhase:5}", "&5Sitting Ender Dragon"},
+            {"ender_dragon_spawn_egg", "{id:\"minecraft:ender_dragon\",DragonPhase:9}", "&dDying Ender Dragon"},
+            {"slime_spawn_egg", "{id:\"minecraft:slime\",Size:0}", "&aTiny Slime"},
+            {"slime_spawn_egg", "{id:\"minecraft:slime\",Size:10}", "&aGiant Slime"},
+            {"magma_cube_spawn_egg", "{id:\"minecraft:magma_cube\",Size:0}", "&cTiny Magma Cube"},
+            {"magma_cube_spawn_egg", "{id:\"minecraft:magma_cube\",Size:10}", "&cGiant Magma Cube"},
+            {"phantom_spawn_egg", "{id:\"minecraft:phantom\",size:10}", "&9Giant Phantom"},
+            {"vindicator_spawn_egg", "{id:\"minecraft:vindicator\",Johnny:1b}", "&cJohnny"},
+            {"bogged_spawn_egg", "{id:\"minecraft:bogged\",sheared:1b}", "&2Sheared Bogged"},
+            {"shulker_spawn_egg", "{id:\"minecraft:shulker\",Peek:100b}", "&dPeeking Shulker"},
+            {"shulker_spawn_egg", "{id:\"minecraft:shulker\",AttachFace:1b}", "&dCeiling Shulker"},
+            {"ravager_spawn_egg", "{id:\"minecraft:ravager\",RoarTick:10}", "&8Roaring Ravager"},
+            {"ravager_spawn_egg", "{id:\"minecraft:ravager\",StunTick:40}", "&8Stunned Ravager"},
+            {"vex_spawn_egg", "{id:\"minecraft:vex\",life_ticks:12000}", "&bLong-Lived Vex"},
+            {"piglin_spawn_egg", "{id:\"minecraft:piglin\",IsImmuneToZombification:1b}", "&6Overworld-Safe Piglin"},
+            {"piglin_brute_spawn_egg", "{id:\"minecraft:piglin_brute\",IsImmuneToZombification:1b}", "&6Overworld-Safe Piglin Brute"},
+            {"hoglin_spawn_egg", "{id:\"minecraft:hoglin\",IsImmuneToZombification:1b}", "&cOverworld-Safe Hoglin"},
+            // Endermen holding unobtainable/iconic blocks
+            {"enderman_spawn_egg", "{id:\"minecraft:enderman\",carriedBlockState:{Name:\"minecraft:bedrock\"}}", "&5Enderman (Bedrock)"},
+            {"enderman_spawn_egg", "{id:\"minecraft:enderman\",carriedBlockState:{Name:\"minecraft:command_block\"}}", "&5Enderman (Command Block)"},
+            {"enderman_spawn_egg", "{id:\"minecraft:enderman\",carriedBlockState:{Name:\"minecraft:spawner\"}}", "&5Enderman (Spawner)"},
+            {"enderman_spawn_egg", "{id:\"minecraft:enderman\",carriedBlockState:{Name:\"minecraft:tnt\"}}", "&5Enderman (TNT)"},
+            {"enderman_spawn_egg", "{id:\"minecraft:enderman\",carriedBlockState:{Name:\"minecraft:dragon_egg\"}}", "&5Enderman (Dragon Egg)"},
+            {"enderman_spawn_egg", "{id:\"minecraft:enderman\",carriedBlockState:{Name:\"minecraft:end_portal_frame\",Properties:{eye:\"true\"}}}", "&5Enderman (End Portal Frame)"},
+            // Jockeys & mounts
             {"skeleton_horse_spawn_egg", "{id:\"minecraft:skeleton_horse\",SkeletonTrap:1b}", "&7Skeleton Trap Horse"},
+            {"skeleton_horse_spawn_egg", "{id:\"minecraft:skeleton_horse\",Tame:1b}", "&7Tamed Skeleton Horse"},
+            {"zombie_horse_spawn_egg", "{id:\"minecraft:zombie_horse\",Tame:1b}", "&2Tamed Zombie Horse"},
+            {"skeleton_horse_spawn_egg", "{id:\"minecraft:skeleton_horse\",Passengers:[{id:\"minecraft:skeleton\"}]}", "&7Skeleton Horseman"},
             {"chicken_spawn_egg", "{id:\"minecraft:chicken\",IsChickenJockey:1b,Passengers:[{id:\"minecraft:zombie\",IsBaby:1b}]}", "&2Chicken Jockey"},
             {"spider_spawn_egg", "{id:\"minecraft:spider\",Passengers:[{id:\"minecraft:skeleton\"}]}", "&8Spider Jockey"},
             {"strider_spawn_egg", "{id:\"minecraft:strider\",Passengers:[{id:\"minecraft:zombified_piglin\"}]}", "&6Strider Jockey"},
-            {"vindicator_spawn_egg", "{id:\"minecraft:vindicator\",Johnny:1b}", "&cJohnny"},
-            {"sheep_spawn_egg", "{id:\"minecraft:sheep\",CustomName:\"jeb_\"}", "&djeb_ Sheep"},
-            {"rabbit_spawn_egg", "{id:\"minecraft:rabbit\",CustomName:\"Toast\"}", "&fToast"},
-            {"cow_spawn_egg", "{id:\"minecraft:cow\",CustomName:\"Dinnerbone\"}", "&fDinnerbone Cow"},
-            {"sheep_spawn_egg", "{id:\"minecraft:sheep\",Color:6b}", "&dPink Sheep"},
+            {"ravager_spawn_egg", "{id:\"minecraft:ravager\",Passengers:[{id:\"minecraft:pillager\"}]}", "&8Pillager Ravager Jockey"},
+            {"ravager_spawn_egg", "{id:\"minecraft:ravager\",Passengers:[{id:\"minecraft:evoker\"}]}", "&5Evoker Ravager Jockey"},
+            {"hoglin_spawn_egg", "{id:\"minecraft:hoglin\",IsBaby:1b,Passengers:[{id:\"minecraft:piglin\",IsBaby:1b}]}", "&6Hoglin Jockey"},
             {"zombie_spawn_egg", "{id:\"minecraft:zombie\",IsBaby:1b,Passengers:[{id:\"minecraft:chicken\"}]}", "&2Baby Zombie on a Chicken"},
+            {"wolf_spawn_egg", "{id:\"minecraft:wolf\",Passengers:[{id:\"minecraft:zombie\",IsBaby:1b}]}", "&2Baby Zombie on a Wolf"},
+            {"cat_spawn_egg", "{id:\"minecraft:cat\",Passengers:[{id:\"minecraft:zombie\",IsBaby:1b}]}", "&2Baby Zombie on a Cat"},
+            {"panda_spawn_egg", "{id:\"minecraft:panda\",Passengers:[{id:\"minecraft:zombie\",IsBaby:1b}]}", "&2Baby Zombie on a Panda"},
+            {"donkey_spawn_egg", "{id:\"minecraft:donkey\",Tame:1b,ChestedHorse:1b}", "&6Chested Donkey"},
+            {"mule_spawn_egg", "{id:\"minecraft:mule\",Tame:1b,ChestedHorse:1b}", "&6Chested Mule"},
+            {"llama_spawn_egg", "{id:\"minecraft:llama\",Tame:1b,ChestedHorse:1b}", "&6Chested Llama"},
+            // Easter eggs & passive states
+            {"rabbit_spawn_egg", "{id:\"minecraft:rabbit\",RabbitType:99}", "&cThe Killer Bunny"},
+            {"rabbit_spawn_egg", "{id:\"minecraft:rabbit\",CustomName:\"Toast\"}", "&fToast"},
+            {"sheep_spawn_egg", "{id:\"minecraft:sheep\",CustomName:\"jeb_\"}", "&djeb_ Sheep"},
+            {"sheep_spawn_egg", "{id:\"minecraft:sheep\",Color:6b}", "&dPink Sheep"},
+            {"sheep_spawn_egg", "{id:\"minecraft:sheep\",Sheared:1b}", "&7Sheared Sheep"},
+            {"cow_spawn_egg", "{id:\"minecraft:cow\",CustomName:\"Dinnerbone\"}", "&fDinnerbone Cow"},
+            {"sheep_spawn_egg", "{id:\"minecraft:sheep\",CustomName:\"Grumm\"}", "&fGrumm Sheep"},
+            {"snow_golem_spawn_egg", "{id:\"minecraft:snow_golem\",Pumpkin:0b}", "&fSheared Snow Golem"},
+            {"iron_golem_spawn_egg", "{id:\"minecraft:iron_golem\",PlayerCreated:1b}", "&fPlayer-Created Iron Golem"},
+            {"bee_spawn_egg", "{id:\"minecraft:bee\",HasNectar:1b}", "&eNectar Bee"},
+            {"bee_spawn_egg", "{id:\"minecraft:bee\",HasStung:1b}", "&cStung Bee"},
+            {"fox_spawn_egg", "{id:\"minecraft:fox\",Sleeping:1b}", "&6Sleeping Fox"},
+            {"fox_spawn_egg", "{id:\"minecraft:fox\",Sitting:1b}", "&6Sitting Fox"},
+            {"turtle_spawn_egg", "{id:\"minecraft:turtle\",has_egg:1b}", "&aPregnant Turtle"},
+            {"pufferfish_spawn_egg", "{id:\"minecraft:pufferfish\",PuffState:1}", "&eSemi-Puffed Pufferfish"},
+            {"pufferfish_spawn_egg", "{id:\"minecraft:pufferfish\",PuffState:2}", "&eFully Puffed Pufferfish"},
+            {"armadillo_spawn_egg", "{id:\"minecraft:armadillo\",state:\"scared\"}", "&6Rolled-Up Armadillo"},
+            {"panda_spawn_egg", "{id:\"minecraft:panda\",MainGene:\"brown\",HiddenGene:\"brown\"}", "&6Brown Panda"},
+            {"panda_spawn_egg", "{id:\"minecraft:panda\",MainGene:\"aggressive\",HiddenGene:\"aggressive\"}", "&cAggressive Panda"},
+            {"panda_spawn_egg", "{id:\"minecraft:panda\",MainGene:\"lazy\",HiddenGene:\"lazy\"}", "&7Lazy Panda"},
+            {"panda_spawn_egg", "{id:\"minecraft:panda\",MainGene:\"worried\",HiddenGene:\"worried\"}", "&9Worried Panda"},
+            {"panda_spawn_egg", "{id:\"minecraft:panda\",MainGene:\"playful\",HiddenGene:\"playful\"}", "&aPlayful Panda"},
+            {"panda_spawn_egg", "{id:\"minecraft:panda\",MainGene:\"weak\",HiddenGene:\"weak\"}", "&eWeak Panda"},
+            {"goat_spawn_egg", "{id:\"minecraft:goat\",IsScreamingGoat:1b}", "&eScreaming Goat"},
+            {"goat_spawn_egg", "{id:\"minecraft:goat\",HasLeftHorn:0b,HasRightHorn:0b}", "&7Hornless Goat"},
+            {"villager_spawn_egg", "{id:\"minecraft:villager\",VillagerData:{profession:\"minecraft:nitwit\",type:\"minecraft:plains\",level:1}}", "&aNitwit Villager"},
+            // Baby & permanently-baby (AgeLocked) mobs
+            {"zombie_spawn_egg", "{id:\"minecraft:zombie\",IsBaby:1b}", "&2Baby Zombie"},
+            {"zombie_villager_spawn_egg", "{id:\"minecraft:zombie_villager\",IsBaby:1b}", "&2Baby Zombie Villager"},
+            {"husk_spawn_egg", "{id:\"minecraft:husk\",IsBaby:1b}", "&eBaby Husk"},
+            {"drowned_spawn_egg", "{id:\"minecraft:drowned\",IsBaby:1b}", "&3Baby Drowned"},
+            {"piglin_spawn_egg", "{id:\"minecraft:piglin\",IsBaby:1b}", "&6Baby Piglin"},
+            {"zombified_piglin_spawn_egg", "{id:\"minecraft:zombified_piglin\",IsBaby:1b}", "&6Baby Zombified Piglin"},
+            {"hoglin_spawn_egg", "{id:\"minecraft:hoglin\",IsBaby:1b}", "&cBaby Hoglin"},
+            {"zoglin_spawn_egg", "{id:\"minecraft:zoglin\",IsBaby:1b}", "&cBaby Zoglin"},
+            {"villager_spawn_egg", "{id:\"minecraft:villager\",Age:-24000,AgeLocked:1b}", "&ePermanent Baby Villager"},
+            {"cow_spawn_egg", "{id:\"minecraft:cow\",Age:-24000,AgeLocked:1b}", "&fPermanent Baby Cow"},
+            {"mooshroom_spawn_egg", "{id:\"minecraft:mooshroom\",Age:-24000,AgeLocked:1b}", "&cPermanent Baby Mooshroom"},
+            {"pig_spawn_egg", "{id:\"minecraft:pig\",Age:-24000,AgeLocked:1b}", "&dPermanent Baby Pig"},
+            {"sheep_spawn_egg", "{id:\"minecraft:sheep\",Age:-24000,AgeLocked:1b}", "&fPermanent Baby Sheep"},
+            {"chicken_spawn_egg", "{id:\"minecraft:chicken\",Age:-24000,AgeLocked:1b}", "&fPermanent Baby Chicken"},
+            {"wolf_spawn_egg", "{id:\"minecraft:wolf\",Age:-24000,AgeLocked:1b}", "&7Permanent Baby Wolf"},
+            {"cat_spawn_egg", "{id:\"minecraft:cat\",Age:-24000,AgeLocked:1b}", "&ePermanent Baby Cat"},
+            {"ocelot_spawn_egg", "{id:\"minecraft:ocelot\",Age:-24000,AgeLocked:1b}", "&ePermanent Baby Ocelot"},
+            {"fox_spawn_egg", "{id:\"minecraft:fox\",Age:-24000,AgeLocked:1b}", "&6Permanent Baby Fox"},
+            {"panda_spawn_egg", "{id:\"minecraft:panda\",Age:-24000,AgeLocked:1b}", "&fPermanent Baby Panda"},
+            {"polar_bear_spawn_egg", "{id:\"minecraft:polar_bear\",Age:-24000,AgeLocked:1b}", "&fPermanent Baby Polar Bear"},
+            {"goat_spawn_egg", "{id:\"minecraft:goat\",Age:-24000,AgeLocked:1b}", "&fPermanent Baby Goat"},
+            {"bee_spawn_egg", "{id:\"minecraft:bee\",Age:-24000,AgeLocked:1b}", "&ePermanent Baby Bee"},
+            {"axolotl_spawn_egg", "{id:\"minecraft:axolotl\",Age:-24000,AgeLocked:1b}", "&dPermanent Baby Axolotl"},
+            {"dolphin_spawn_egg", "{id:\"minecraft:dolphin\",Age:-24000,AgeLocked:1b}", "&bPermanent Baby Dolphin"},
+            {"squid_spawn_egg", "{id:\"minecraft:squid\",Age:-24000,AgeLocked:1b}", "&9Permanent Baby Squid"},
+            {"glow_squid_spawn_egg", "{id:\"minecraft:glow_squid\",Age:-24000,AgeLocked:1b}", "&bPermanent Baby Glow Squid"},
+            {"nautilus_spawn_egg", "{id:\"minecraft:nautilus\",Age:-24000,AgeLocked:1b}", "&fPermanent Baby Nautilus"},
+            {"zombie_nautilus_spawn_egg", "{id:\"minecraft:zombie_nautilus\",Age:-24000,AgeLocked:1b}", "&2Permanent Baby Zombie Nautilus"},
+            {"camel_spawn_egg", "{id:\"minecraft:camel\",Age:-24000,AgeLocked:1b}", "&ePermanent Baby Camel"},
+            {"camel_husk_spawn_egg", "{id:\"minecraft:camel_husk\",Age:-24000,AgeLocked:1b}", "&ePermanent Baby Camel Husk"},
+            {"sniffer_spawn_egg", "{id:\"minecraft:sniffer\",Age:-24000,AgeLocked:1b}", "&2Permanent Baby Sniffer"},
+            {"armadillo_spawn_egg", "{id:\"minecraft:armadillo\",Age:-24000,AgeLocked:1b}", "&6Permanent Baby Armadillo"},
+            {"strider_spawn_egg", "{id:\"minecraft:strider\",Age:-24000,AgeLocked:1b}", "&cPermanent Baby Strider"},
+            {"turtle_spawn_egg", "{id:\"minecraft:turtle\",Age:-24000,AgeLocked:1b}", "&aPermanent Baby Turtle"},
+            {"horse_spawn_egg", "{id:\"minecraft:horse\",Age:-24000,AgeLocked:1b}", "&6Permanent Baby Horse"},
+            {"donkey_spawn_egg", "{id:\"minecraft:donkey\",Age:-24000,AgeLocked:1b}", "&7Permanent Baby Donkey"},
+            {"mule_spawn_egg", "{id:\"minecraft:mule\",Age:-24000,AgeLocked:1b}", "&6Permanent Baby Mule"},
+            {"skeleton_horse_spawn_egg", "{id:\"minecraft:skeleton_horse\",Age:-24000,AgeLocked:1b}", "&7Permanent Baby Skeleton Horse"},
+            {"zombie_horse_spawn_egg", "{id:\"minecraft:zombie_horse\",Age:-24000,AgeLocked:1b}", "&2Permanent Baby Zombie Horse"},
+            {"llama_spawn_egg", "{id:\"minecraft:llama\",Age:-24000,AgeLocked:1b}", "&ePermanent Baby Llama"},
+            {"trader_llama_spawn_egg", "{id:\"minecraft:trader_llama\",Age:-24000,AgeLocked:1b}", "&ePermanent Baby Trader Llama"},
+            {"rabbit_spawn_egg", "{id:\"minecraft:rabbit\",Age:-24000,AgeLocked:1b}", "&fPermanent Baby Rabbit"},
+            {"happy_ghast_spawn_egg", "{id:\"minecraft:happy_ghast\",Age:-24000,AgeLocked:1b}", "&fPermanent Ghastling"},
+            // Armor stands, mannequins & crystals
             {"armor_stand", "{id:\"minecraft:armor_stand\",Invisible:1b}", "&7Invisible Armor Stand"},
             {"armor_stand", "{id:\"minecraft:armor_stand\",Small:1b,ShowArms:1b}", "&7Small Armor Stand"},
+            {"armor_stand", "{id:\"minecraft:armor_stand\",Small:1b,Invisible:1b}", "&7Small Invisible Armor Stand"},
             {"armor_stand", "{id:\"minecraft:armor_stand\",Marker:1b,Invisible:1b}", "&7Marker Armor Stand"},
-            // Blocks with no item: a falling block that lands where the egg is used and places it.
+            {"armor_stand", "{id:\"minecraft:armor_stand\",ShowArms:1b}", "&7Armor Stand (Arms)"},
+            {"armor_stand", "{id:\"minecraft:armor_stand\",NoBasePlate:1b}", "&7Armor Stand (No Base Plate)"},
+            {"armor_stand", "{id:\"minecraft:armor_stand\",NoGravity:1b,ShowArms:1b,NoBasePlate:1b}", "&7Floating Armor Stand"},
+            {"armor_stand", "{id:\"minecraft:armor_stand\",Invulnerable:1b,ShowArms:1b}", "&7Invulnerable Armor Stand"},
+            {"armor_stand", "{id:\"minecraft:armor_stand\",DisabledSlots:4144959,ShowArms:1b}", "&7Locked Armor Stand"},
+            {"allay_spawn_egg", "{id:\"minecraft:mannequin\"}", "&fMannequin"},
+            {"allay_spawn_egg", "{id:\"minecraft:mannequin\",immovable:1b,hide_description:1b}", "&fImmovable Mannequin"},
+            {"allay_spawn_egg", "{id:\"minecraft:mannequin\",pose:\"crouching\",immovable:1b}", "&fCrouching Mannequin"},
+            {"allay_spawn_egg", "{id:\"minecraft:mannequin\",pose:\"sleeping\",immovable:1b}", "&fSleeping Mannequin"},
+            {"end_crystal", "{id:\"minecraft:end_crystal\",ShowBottom:0b}", "&dEnd Crystal (No Base)"},
+            // Technical, explosive, minecart & display entities
+            {"tnt_minecart", "{id:\"minecraft:tnt_minecart\",explosion_power:10.0f}", "&cMega TNT Minecart"},
+            {"tnt_minecart", "{id:\"minecraft:tnt_minecart\",fuse:80}", "&cLit TNT Minecart"},
+            {"furnace_minecart", "{id:\"minecraft:furnace_minecart\",Fuel:32000}", "&6Powered Furnace Minecart"},
+            {"hopper_minecart", "{id:\"minecraft:hopper_minecart\",Enabled:0b}", "&7Disabled Hopper Minecart"},
+            {"allay_spawn_egg", "{id:\"minecraft:spawner_minecart\"}", "&7Spawner Minecart"},
+            {"creeper_spawn_egg", "{id:\"minecraft:tnt\",fuse:0}", "&cInstant Primed TNT"},
+            {"creeper_spawn_egg", "{id:\"minecraft:tnt\",fuse:200}", "&cLong-Fuse Primed TNT"},
+            {"creeper_spawn_egg", "{id:\"minecraft:tnt\",explosion_power:10.0f}", "&4Mega Primed TNT"},
+            {"creeper_spawn_egg", "{id:\"minecraft:tnt\",block_state:{Name:\"minecraft:diamond_block\"}}", "&bDiamond Block TNT"},
+            {"creeper_spawn_egg", "{id:\"minecraft:lightning_bolt\"}", "&eLightning Bolt"},
+            {"ghast_spawn_egg", "{id:\"minecraft:fireball\",ExplosionPower:5b}", "&cMega Fireball"},
+            {"allay_spawn_egg", "{id:\"minecraft:experience_orb\",Value:1000}", "&aGiant XP Orb (1000)"},
+            {"allay_spawn_egg", "{id:\"minecraft:ominous_item_spawner\",item:{id:\"minecraft:diamond\",count:1}}", "&bOminous Item Spawner (Diamond)"},
+            {"allay_spawn_egg", "{id:\"minecraft:ominous_item_spawner\",item:{id:\"minecraft:heavy_core\",count:1}}", "&3Ominous Item Spawner (Heavy Core)"},
+            {"allay_spawn_egg", "{id:\"minecraft:text_display\",text:\"Text Display\"}", "&bText Display"},
+            {"allay_spawn_egg", "{id:\"minecraft:block_display\",block_state:{Name:\"minecraft:diamond_block\"}}", "&bBlock Display"},
+            {"allay_spawn_egg", "{id:\"minecraft:item_display\",item:{id:\"minecraft:diamond_sword\",count:1}}", "&bItem Display"},
+            {"allay_spawn_egg", "{id:\"minecraft:interaction\"}", "&bInteraction Entity"},
+            {"allay_spawn_egg", "{id:\"minecraft:marker\"}", "&7Marker Entity"},
+            {"allay_spawn_egg", "{id:\"minecraft:area_effect_cloud\",Radius:3.0f,Duration:600}", "&dArea Effect Cloud"},
+            // Curated portal / fire / bubble-column falling blocks
             {"ghast_spawn_egg", portal("nether_portal", "{axis:\"x\"}"), "&5Nether Portal &7(X axis)"},
             {"ghast_spawn_egg", portal("nether_portal", "{axis:\"z\"}"), "&5Nether Portal &7(Z axis)"},
             {"ender_dragon_spawn_egg", portal("end_portal", "{}"), "&3End Portal"},
@@ -140,18 +343,43 @@ final class TabContents {
     private static final String[] POTION_FORM_NAMES = {"Potion of ", "Splash Potion of ", "Lingering Potion of ", "Arrow of "};
 
     /**
-     * Everything survival cannot give you: blocks you cannot pick up, a potion for every effect no
-     * brewing gives, stews of every effect, every painting, a spawner for every mob, special mobs
-     * and suspicious blocks with their loot.
+     * Everything survival cannot give you: unobtainable blocks, invisible/fixed item frames, all
+     * light levels, special mobs/entities, every no-item block as a falling-block egg, uncraftable
+     * and unbrewable potions, ominous bottles, extended fireworks, stews of every effect, every
+     * painting, a spawner for every entity type, and suspicious blocks with their loot.
      */
     static void unobtainable(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
         for (String id : UNOBTAINABLE_ITEMS) out.accept(preset(params, id, "{}"));
+        addItemFrameVariants(params, out);
+        addLightLevels(out);
         for (String[] mob : SPECIAL_MOBS) {
             ItemStack egg = preset(params, mob[0], "{\"minecraft:entity_data\":" + mob[1] + "}");
             if (!egg.isEmpty()) out.accept(name(egg, mob[2]));
         }
+        addNoSpawnEggEntities(params, out);
+        addNoItemBlockEggs(params, out);
 
-        // Potions of effects no brewing gives (plus luck, which has a potion but no recipe), in every form.
+        // Uncraftable potions (empty potion_contents) in every form.
+        for (Item form : POTION_FORMS) {
+            ItemStack uncraftable = new ItemStack(form);
+            uncraftable.set(DataComponents.POTION_CONTENTS, net.minecraft.world.item.alchemy.PotionContents.EMPTY);
+            out.accept(uncraftable);
+        }
+
+        // Base potions (water, mundane, thick, awkward) in splash, lingering and tipped arrow forms, plus luck in all forms.
+        Set<String> extraPotions = Set.of("minecraft:water", "minecraft:mundane", "minecraft:thick", "minecraft:awkward", "minecraft:luck");
+        params.holders().lookup(Registries.POTION).ifPresent(potions -> potions.listElements().forEach(p -> {
+            String pid = ItemData.holderId(p);
+            if (!extraPotions.contains(pid)) return;
+            for (Item form : POTION_FORMS) {
+                if (form == Items.POTION && !pid.equals("minecraft:luck")) continue;
+                ItemStack stack = new ItemStack(form);
+                stack.set(DataComponents.POTION_CONTENTS, new net.minecraft.world.item.alchemy.PotionContents(p));
+                out.accept(stack);
+            }
+        }));
+
+        // Potions of effects no brewing gives, in every form, plus suspicious stew of every effect.
         params.holders().lookup(Registries.MOB_EFFECT).ifPresent(effects -> {
             Set<String> brewable = new HashSet<>();
             params.holders().lookup(Registries.POTION).ifPresent(potions -> potions.listElements().forEach(p -> {
@@ -159,18 +387,16 @@ final class TabContents {
                 for (var e : p.value().getEffects()) brewable.add(ItemData.holderId(e.getEffect()));
             }));
             effects.listElements().forEach(effect -> {
-                if (brewable.contains(ItemData.holderId(effect))) return;
-                int duration = effect.value().isInstantaneous() ? 1 : 3600;
-                for (int i = 0; i < POTION_FORMS.length; i++) {
-                    ItemStack potion = new ItemStack(POTION_FORMS[i]);
-                    potion.set(DataComponents.POTION_CONTENTS, new net.minecraft.world.item.alchemy.PotionContents(Optional.empty(), Optional.empty(),
-                            List.of(new net.minecraft.world.effect.MobEffectInstance(effect, duration, 0)), Optional.empty()));
-                    potion.set(DataComponents.ITEM_NAME, Component.literal(POTION_FORM_NAMES[i]).append(Component.translatable(effect.value().getDescriptionId())));
-                    out.accept(potion);
+                if (!brewable.contains(ItemData.holderId(effect))) {
+                    int duration = effect.value().isInstantaneous() ? 1 : 3600;
+                    for (int i = 0; i < POTION_FORMS.length; i++) {
+                        ItemStack potion = new ItemStack(POTION_FORMS[i]);
+                        potion.set(DataComponents.POTION_CONTENTS, new net.minecraft.world.item.alchemy.PotionContents(Optional.empty(), Optional.empty(),
+                                List.of(new net.minecraft.world.effect.MobEffectInstance(effect, duration, 0)), Optional.empty()));
+                        potion.set(DataComponents.ITEM_NAME, Component.literal(POTION_FORM_NAMES[i]).append(Component.translatable(effect.value().getDescriptionId())));
+                        out.accept(potion);
+                    }
                 }
-            });
-            // Suspicious stew of every effect, not only the flowers' eight.
-            effects.listElements().forEach(effect -> {
                 ItemStack stew = new ItemStack(Items.SUSPICIOUS_STEW);
                 stew.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, new net.minecraft.world.item.component.SuspiciousStewEffects(
                         List.of(new net.minecraft.world.item.component.SuspiciousStewEffects.Entry(effect, effect.value().isInstantaneous() ? 1 : 200))));
@@ -178,14 +404,21 @@ final class TabContents {
                 out.accept(stew);
             });
         });
-        params.holders().lookup(Registries.POTION).ifPresent(potions -> potions.listElements().forEach(p -> {
-            if (!ItemData.holderId(p).equals("minecraft:luck")) return;
-            for (Item form : POTION_FORMS) {
-                ItemStack luck = new ItemStack(form);
-                luck.set(DataComponents.POTION_CONTENTS, new net.minecraft.world.item.alchemy.PotionContents(p));
-                out.accept(luck);
-            }
-        }));
+
+        // Ominous bottles (all levels I-V).
+        for (int amp = 0; amp <= 4; amp++) {
+            ItemStack bottle = new ItemStack(Items.OMINOUS_BOTTLE);
+            bottle.set(DataComponents.OMINOUS_BOTTLE_AMPLIFIER, new net.minecraft.world.item.component.OminousBottleAmplifier(amp));
+            out.accept(bottle);
+        }
+
+        // Firework rockets with unobtainable flight durations.
+        for (int flight : new int[]{0, 4, 10, 127, 255}) {
+            ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
+            rocket.set(DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(flight, List.of()));
+            rocket.set(DataComponents.ITEM_NAME, Component.literal("Firework Rocket (Flight " + flight + ")"));
+            out.accept(rocket);
+        }
 
         // Every painting, including the ones that never hang in the world on their own.
         params.holders().lookup(Registries.PAINTING_VARIANT).ifPresent(variants -> variants.listElements().forEach(v -> {
@@ -194,23 +427,13 @@ final class TabContents {
             out.accept(painting);
         }));
 
-        // A spawner for every mob that has a spawn egg, plus the two that have none.
-        Set<String> mobs = new java.util.LinkedHashSet<>();
-        for (Item item : BuiltInRegistries.ITEM) {
-            if (!(item instanceof net.minecraft.world.item.SpawnEggItem)) continue;
-            try {
-                mobs.add(ItemData.entityTypeId(ItemData.entityType(new ItemStack(item), EntityTypes.PIG)));
-            } catch (RuntimeException ignored) {
-                // skip
-            }
-        }
-        mobs.add("minecraft:giant");
-        mobs.add("minecraft:illusioner");
-        for (String mob : mobs) {
-            ItemStack spawner = preset(params, "spawner", "{\"minecraft:block_entity_data\":{id:\"minecraft:mob_spawner\",SpawnData:{entity:{id:\"" + mob + "\"}}}}");
+        // A spawner for every entity type in the registry (excluding player).
+        for (net.minecraft.world.entity.EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+            if (entityId.equals("minecraft:player")) continue;
+            ItemStack spawner = preset(params, "spawner", "{\"minecraft:block_entity_data\":{id:\"minecraft:mob_spawner\",SpawnData:{entity:{id:\"" + entityId + "\"}}}}");
             if (spawner.isEmpty()) continue;
-            Optional<net.minecraft.world.entity.EntityType<?>> type = ItemData.entityTypeById(mob);
-            Component mobName = type.<Component>map(t -> Component.translatable(t.getDescriptionId())).orElse(Component.literal(mob));
+            Component mobName = Component.translatable(type.getDescriptionId());
             spawner.set(DataComponents.ITEM_NAME, Component.empty().append(mobName).append(" Spawner"));
             out.accept(spawner);
         }
@@ -235,6 +458,9 @@ final class TabContents {
     /** Combinations the per-property scan below cannot make: several properties at once. */
     private static final String[][] STATE_COMBOS = {
             {"minecraft:candle", "lit=true,candles=4"},
+            {"minecraft:candle", "lit=true,candles=4,waterlogged=true"},
+            {"minecraft:campfire", "lit=true,waterlogged=true"},
+            {"minecraft:soul_campfire", "lit=true,waterlogged=true"},
             {"minecraft:sea_pickle", "pickles=4,waterlogged=false"},
             {"minecraft:brown_mushroom_block", "north=false,south=false,east=false,west=false,up=false,down=false"},
             {"minecraft:red_mushroom_block", "north=false,south=false,east=false,west=false,up=false,down=false"},
@@ -247,25 +473,17 @@ final class TabContents {
             {"minecraft:pointed_dripstone", "thickness=tip_merge,vertical_direction=down"},
     };
 
-    /** On/off states worth having the other way round. */
-    private static final Set<String> BOOLEAN_STATES = Set.of("lit", "open", "can_summon", "unstable", "extended", "eye", "snowy",
-            "ominous", "hanging", "conditional", "inverted", "enabled", "triggered", "signal_fire", "berries", "bloom", "shrieking",
-            "cracked", "crafting", "natural", "persistent", "attached", "disarmed", "tip", "map", "locked", "has_book", "has_record");
-    /** Blocks whose "powered" state is worth a variant (the rest are buttons, doors and plates). */
-    private static final Set<String> POWERED_BLOCKS = Set.of("minecraft:lever", "minecraft:lightning_rod", "minecraft:observer",
-            "minecraft:repeater", "minecraft:comparator", "minecraft:copper_bulb", "minecraft:exposed_copper_bulb",
-            "minecraft:weathered_copper_bulb", "minecraft:oxidized_copper_bulb", "minecraft:note_block", "minecraft:dispenser", "minecraft:dropper");
-    /** Number states: the variant takes the far end of the range (full, grown, charged...). */
-    private static final Set<String> NUMBER_STATES = Set.of("age", "bites", "candles", "eggs", "hatch", "layers", "level", "honey_level",
-            "moisture", "pickles", "charges", "hydration", "dusted", "flower_amount", "segment_amount", "stage", "power", "delay");
-    /** Mode states: every value gets its own variant. */
-    private static final Set<String> MODE_STATES = Set.of("mode", "tilt", "sculk_sensor_phase", "trial_spawner_state", "vault_state",
-            "creaking_heart_state", "copper_golem_pose", "attachment", "potent_sulfur_state", "leaves", "thickness", "orientation");
+    /** Pure placement-direction / rotation properties that create dozens of identical directional copies. */
+    private static final Set<String> ORIENTATION_PROPS = Set.of(
+            "facing", "axis", "rotation", "hinge", "face", "orientation",
+            "north", "south", "east", "west", "up", "down",
+            "distance"
+    );
 
     /**
-     * Every block item in states survival never gives you: lit, open, grown, filled, charged,
-     * double slabs, every mode... found from the blocks' own properties, so new blocks and other
-     * mods' blocks are covered too. Each carries a gray lore line naming its state.
+     * Every meaningful BlockState combination of every BlockItem (waterlogged, lit, open, powered,
+     * double slabs, halves, shapes, ages, candles, pickles, layers, modes, ominous, note/instrument,
+     * etc.) without directional/rotation spam. Each item's name includes its state summary.
      */
     static void blockStates(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
         Set<String> done = new HashSet<>();
@@ -275,51 +493,98 @@ final class TabContents {
         for (net.minecraft.world.level.block.Block block : BuiltInRegistries.BLOCK) {
             if (!(block.asItem() instanceof net.minecraft.world.item.BlockItem blockItem) || blockItem.getBlock() != block) continue;
             String id = BuiltInRegistries.ITEM.getKey(blockItem).toString();
-            if (id.equals("minecraft:light")) continue; // all 16 levels are in the hidden tab
             BlockState def = block.defaultBlockState();
+            List<net.minecraft.world.level.block.state.properties.Property<?>> properties = new ArrayList<>();
             for (net.minecraft.world.level.block.state.properties.Property<?> p : block.getStateDefinition().getProperties()) {
-                for (String value : interestingValues(id, def, p)) {
-                    String state = p.getName() + "=" + value;
-                    if (done.add(id + "|" + state)) variant(params, out, id, state);
+                if (!ORIENTATION_PROPS.contains(p.getName())) properties.add(p);
+            }
+            if (properties.isEmpty()) continue;
+            Component baseName = new ItemStack(blockItem).getHoverName();
+            for (BlockState bs : block.getStateDefinition().getPossibleStates()) {
+                if (bs == def) continue;
+                Map<String, String> diff = new LinkedHashMap<>();
+                StringBuilder key = new StringBuilder();
+                StringBuilder lore = new StringBuilder();
+                for (net.minecraft.world.level.block.state.properties.Property<?> p : properties) {
+                    String val = nonDefaultValue(def, bs, p);
+                    if (val == null) continue;
+                    diff.put(p.getName(), val);
+                    if (key.length() > 0) {
+                        key.append(',');
+                        lore.append(", ");
+                    }
+                    key.append(p.getName()).append('=').append(val);
+                    lore.append(p.getName()).append(": ").append(val);
                 }
+                if (diff.isEmpty() || !done.add(id + "|" + key)) continue;
+                ItemStack stack = new ItemStack(blockItem);
+                stack.set(DataComponents.BLOCK_STATE, new net.minecraft.world.item.component.BlockItemStateProperties(diff));
+                stack.set(DataComponents.ITEM_NAME, Component.empty().append(baseName)
+                        .append(Component.literal(" (" + formatStateSummary(diff) + ")").withStyle(net.minecraft.ChatFormatting.GRAY)));
+                stack.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
+                        Component.literal(lore.toString())
+                                .withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY)))));
+                out.accept(stack);
             }
         }
     }
 
-    private static <T extends Comparable<T>> List<String> interestingValues(String blockId, BlockState def,
-                                                                            net.minecraft.world.level.block.state.properties.Property<T> p) {
-        List<String> out = new ArrayList<>();
-        String name = p.getName();
-        T current = def.getValue(p);
-        List<T> values = new ArrayList<>(p.getPossibleValues());
-        if (p instanceof net.minecraft.world.level.block.state.properties.BooleanProperty) {
-            if (BOOLEAN_STATES.contains(name) || (name.equals("powered") && POWERED_BLOCKS.contains(blockId))) {
-                out.add(p.getName(Boolean.TRUE.equals(current) ? (T) Boolean.FALSE : (T) Boolean.TRUE));
+    /** Formats a block state diff into a readable name suffix, e.g. "Double, Waterlogged" or "Harp, Note 12". */
+    private static String formatStateSummary(Map<String, String> props) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> e : props.entrySet()) {
+            if (sb.length() > 0) sb.append(", ");
+            String k = e.getKey();
+            String v = e.getValue();
+            if ("true".equals(v)) {
+                sb.append(pretty(k));
+            } else if ("false".equals(v)) {
+                if ("waterlogged".equals(k)) sb.append("Dry");
+                else if ("lit".equals(k)) sb.append("Unlit");
+                else if ("open".equals(k)) sb.append("Closed");
+                else sb.append("No ").append(pretty(k));
+            } else if (isNumber(v)) {
+                sb.append(pretty(k)).append(' ').append(v);
+            } else {
+                sb.append(pretty(v));
             }
-        } else if (p instanceof net.minecraft.world.level.block.state.properties.IntegerProperty) {
-            if (NUMBER_STATES.contains(name) && values.size() > 1) {
-                T far = current.equals(values.getLast()) ? values.getFirst() : values.getLast();
-                out.add(p.getName(far));
-            }
-        } else if (current instanceof net.minecraft.world.level.block.state.properties.SlabType) {
-            out.add("double");
-        } else if (MODE_STATES.contains(name)) {
-            for (T v : values) if (!v.equals(current)) out.add(p.getName(v));
         }
-        return out;
+        return sb.toString();
     }
 
-    /** The block item with a block_state, and a gray lore line naming the state. */
+    private static boolean isNumber(String s) {
+        if (s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            if (!Character.isDigit(s.charAt(i))) return false;
+        }
+        return true;
+    }
+
+    private static <T extends Comparable<T>> String nonDefaultValue(BlockState def, BlockState state,
+                                                                    net.minecraft.world.level.block.state.properties.Property<T> p) {
+        T val = state.getValue(p);
+        return val.equals(def.getValue(p)) ? null : p.getName(val);
+    }
+
+    /** The block item with a block_state, a descriptive name, and a gray lore line naming the state. */
     private static void variant(CreativeModeTab.ItemDisplayParameters params, SafeOutput out, String id, String state) {
-        StringBuilder props = new StringBuilder();
+        String fullId = id.contains(":") ? id : "minecraft:" + id;
+        Item item = ItemData.itemById(fullId).orElse(Items.AIR);
+        if (item == Items.AIR) return;
+        Map<String, String> props = new LinkedHashMap<>();
         for (String pair : state.split(",")) {
             int eq = pair.indexOf('=');
-            if (props.length() > 0) props.append(',');
-            props.append(pair, 0, eq).append(":\"").append(pair.substring(eq + 1)).append('"');
+            props.put(pair.substring(0, eq), pair.substring(eq + 1));
         }
-        String lore = state.replace(",", ", ").replace("=", ": ");
-        out.accept(presetFull(params, id.contains(":") ? id : "minecraft:" + id, "{\"minecraft:block_state\":{" + props + "},"
-                + "\"minecraft:lore\":[{text:\"" + lore + "\",color:\"gray\",italic:false}]}"));
+        ItemStack stack = new ItemStack(item);
+        Component baseName = stack.getHoverName();
+        stack.set(DataComponents.BLOCK_STATE, new net.minecraft.world.item.component.BlockItemStateProperties(props));
+        stack.set(DataComponents.ITEM_NAME, Component.empty().append(baseName)
+                .append(Component.literal(" (" + formatStateSummary(props) + ")").withStyle(net.minecraft.ChatFormatting.GRAY)));
+        stack.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
+                Component.literal(state.replace(",", ", ").replace("=", ": "))
+                        .withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY)))));
+        out.accept(stack);
     }
 
     // ---------------------------------------------------------------- nearby blocks
@@ -404,31 +669,92 @@ final class TabContents {
         List<net.minecraft.world.entity.animal.fish.TropicalFish.Variant> fish = net.minecraft.world.entity.animal.fish.TropicalFish.COMMON_VARIANTS;
         for (int i = 0; i < fish.size(); i++) {
             var v = fish.get(i);
-            ItemStack bucket = itemOf("tropical_fish_bucket");
-            if (bucket.isEmpty()) break;
-            bucket.set(DataComponents.TROPICAL_FISH_PATTERN, v.pattern());
-            bucket.set(DataComponents.TROPICAL_FISH_BASE_COLOR, v.baseColor());
-            bucket.set(DataComponents.TROPICAL_FISH_PATTERN_COLOR, v.patternColor());
-            bucket.set(DataComponents.ITEM_NAME, Component.translatable(net.minecraft.world.entity.animal.fish.TropicalFish.getPredefinedName(i))
-                    .append(" ").append(Component.translatable("item.minecraft.bucket")));
-            out.accept(bucket);
+            for (String fishItem : new String[]{"tropical_fish_bucket", "tropical_fish_spawn_egg"}) {
+                ItemStack stack = itemOf(fishItem);
+                if (stack.isEmpty()) continue;
+                stack.set(DataComponents.TROPICAL_FISH_PATTERN, v.pattern());
+                stack.set(DataComponents.TROPICAL_FISH_BASE_COLOR, v.baseColor());
+                stack.set(DataComponents.TROPICAL_FISH_PATTERN_COLOR, v.patternColor());
+                stack.set(DataComponents.ITEM_NAME, Component.translatable(net.minecraft.world.entity.animal.fish.TropicalFish.getPredefinedName(i))
+                        .append(" ").append(stack.getHoverName()));
+                out.accept(stack);
+            }
+        }
+        for (var pat : net.minecraft.world.entity.animal.fish.TropicalFish.Pattern.values()) {
+            variant(out, "tropical_fish_spawn_egg", DataComponents.TROPICAL_FISH_PATTERN, pat, pat.getSerializedName());
         }
         for (var v : net.minecraft.world.entity.animal.fish.Salmon.Variant.values()) {
             variant(out, "salmon_bucket", DataComponents.SALMON_SIZE, v, v.getSerializedName());
+            variant(out, "salmon_spawn_egg", DataComponents.SALMON_SIZE, v, v.getSerializedName());
         }
         holders(out, "wolf_spawn_egg", DataComponents.WOLF_VARIANT, Registries.WOLF_VARIANT);
+        holders(out, "wolf_spawn_egg", DataComponents.WOLF_SOUND_VARIANT, Registries.WOLF_SOUND_VARIANT);
+        for (var c : net.minecraft.world.item.DyeColor.values()) variant(out, "wolf_spawn_egg", DataComponents.WOLF_COLLAR, c, c.getSerializedName() + "_collar");
         holders(out, "cat_spawn_egg", DataComponents.CAT_VARIANT, Registries.CAT_VARIANT);
+        holders(out, "cat_spawn_egg", DataComponents.CAT_SOUND_VARIANT, Registries.CAT_SOUND_VARIANT);
+        for (var c : net.minecraft.world.item.DyeColor.values()) variant(out, "cat_spawn_egg", DataComponents.CAT_COLLAR, c, c.getSerializedName() + "_collar");
         holders(out, "frog_spawn_egg", DataComponents.FROG_VARIANT, Registries.FROG_VARIANT);
         holders(out, "pig_spawn_egg", DataComponents.PIG_VARIANT, Registries.PIG_VARIANT);
+        holders(out, "pig_spawn_egg", DataComponents.PIG_SOUND_VARIANT, Registries.PIG_SOUND_VARIANT);
         holders(out, "cow_spawn_egg", DataComponents.COW_VARIANT, Registries.COW_VARIANT);
+        holders(out, "cow_spawn_egg", DataComponents.COW_SOUND_VARIANT, Registries.COW_SOUND_VARIANT);
         holders(out, "chicken_spawn_egg", DataComponents.CHICKEN_VARIANT, Registries.CHICKEN_VARIANT);
+        holders(out, "chicken_spawn_egg", DataComponents.CHICKEN_SOUND_VARIANT, Registries.CHICKEN_SOUND_VARIANT);
         holders(out, "zombie_nautilus_spawn_egg", DataComponents.ZOMBIE_NAUTILUS_VARIANT, Registries.ZOMBIE_NAUTILUS_VARIANT);
         holders(out, "villager_spawn_egg", DataComponents.VILLAGER_VARIANT, Registries.VILLAGER_TYPE);
         holders(out, "zombie_villager_spawn_egg", DataComponents.VILLAGER_VARIANT, Registries.VILLAGER_TYPE);
+        // Every villager profession (Novice & Master) for both Villager and Zombie Villager.
+        for (var prof : BuiltInRegistries.VILLAGER_PROFESSION) {
+            String profId = BuiltInRegistries.VILLAGER_PROFESSION.getKey(prof).toString();
+            String label = pretty(profId.substring(profId.indexOf(':') + 1));
+            for (String[] pair : new String[][]{{"villager_spawn_egg", "minecraft:villager", "Villager"}, {"zombie_villager_spawn_egg", "minecraft:zombie_villager", "Zombie Villager"}}) {
+                ItemStack master = preset(params, pair[0], "{\"minecraft:entity_data\":{id:\"" + pair[1] + "\",VillagerData:{profession:\"" + profId + "\",type:\"minecraft:plains\",level:5}}}");
+                if (!master.isEmpty()) out.accept(name(master, "&eMaster " + label + " " + pair[2]));
+            }
+        }
+        // Copper golem weather states.
+        for (String weather : new String[]{"unaffected", "exposed", "weathered", "oxidized"}) {
+            ItemStack golem = preset(params, "copper_golem_spawn_egg", "{\"minecraft:entity_data\":{id:\"minecraft:copper_golem\",weather_state:\"" + weather + "\"}}");
+            if (!golem.isEmpty()) out.accept(name(golem, "&6" + pretty(weather) + " Copper Golem"));
+        }
+        // All panda genes.
+        for (String gene : new String[]{"normal", "lazy", "worried", "playful", "brown", "weak", "aggressive"}) {
+            ItemStack panda = preset(params, "panda_spawn_egg", "{\"minecraft:entity_data\":{id:\"minecraft:panda\",MainGene:\"" + gene + "\",HiddenGene:\"" + gene + "\"}}");
+            if (!panda.isEmpty()) out.accept(name(panda, "&f" + pretty(gene) + " Panda"));
+        }
+        // All armadillo states.
+        for (String st : new String[]{"idle", "rolling", "scared", "unrolling"}) {
+            ItemStack arm = preset(params, "armadillo_spawn_egg", "{\"minecraft:entity_data\":{id:\"minecraft:armadillo\",state:\"" + st + "\"}}");
+            if (!arm.isEmpty()) out.accept(name(arm, "&6" + pretty(st) + " Armadillo"));
+        }
+        // All pufferfish puff states.
+        for (int puff = 0; puff <= 2; puff++) {
+            ItemStack pf = preset(params, "pufferfish_spawn_egg", "{\"minecraft:entity_data\":{id:\"minecraft:pufferfish\",PuffState:" + puff + "}}");
+            if (!pf.isEmpty()) out.accept(name(pf, "&ePufferfish (Puff " + puff + ")"));
+        }
+        // All cushion colors.
+        for (var c : net.minecraft.world.item.DyeColor.values()) {
+            ItemStack cushion = preset(params, "allay_spawn_egg", "{\"minecraft:entity_data\":{id:\"minecraft:cushion\",color:\"" + c.getSerializedName() + "\"}}");
+            if (!cushion.isEmpty()) out.accept(name(cushion, "&f" + pretty(c.getSerializedName()) + " Cushion"));
+        }
+        // All goat horn instruments.
+        params.holders().lookup(Registries.INSTRUMENT).ifPresent(instruments -> instruments.listElements().forEach(inst -> {
+            ItemStack horn = new ItemStack(Items.GOAT_HORN);
+            horn.set(DataComponents.INSTRUMENT, new net.minecraft.world.item.component.InstrumentComponent(inst));
+            out.accept(horn);
+        }));
         for (var v : net.minecraft.world.entity.animal.fox.Fox.Variant.values()) variant(out, "fox_spawn_egg", DataComponents.FOX_VARIANT, v, v.getSerializedName());
         for (var v : net.minecraft.world.entity.animal.parrot.Parrot.Variant.values()) variant(out, "parrot_spawn_egg", DataComponents.PARROT_VARIANT, v, v.getSerializedName());
         for (var v : net.minecraft.world.entity.animal.rabbit.Rabbit.Variant.values()) variant(out, "rabbit_spawn_egg", DataComponents.RABBIT_VARIANT, v, v.getSerializedName());
-        for (var v : net.minecraft.world.entity.animal.equine.Variant.values()) variant(out, "horse_spawn_egg", DataComponents.HORSE_VARIANT, v, v.getSerializedName());
+        for (var v : net.minecraft.world.entity.animal.equine.Variant.values()) {
+            variant(out, "horse_spawn_egg", DataComponents.HORSE_VARIANT, v, v.getSerializedName());
+            for (var m : net.minecraft.world.entity.animal.equine.Markings.values()) {
+                if (m == net.minecraft.world.entity.animal.equine.Markings.NONE) continue;
+                int packed = (v.getId() & 0xFF) | ((m.getId() & 0xFF) << 8);
+                ItemStack horse = preset(params, "horse_spawn_egg", "{\"minecraft:entity_data\":{id:\"minecraft:horse\",Variant:" + packed + "}}");
+                if (!horse.isEmpty()) out.accept(name(horse, "&f" + pretty(v.getSerializedName()) + " Horse (" + pretty(m.name().toLowerCase(java.util.Locale.ROOT)) + ")"));
+            }
+        }
         for (var v : net.minecraft.world.entity.animal.equine.Llama.Variant.values()) {
             variant(out, "llama_spawn_egg", DataComponents.LLAMA_VARIANT, v, v.getSerializedName());
             variant(out, "trader_llama_spawn_egg", DataComponents.LLAMA_VARIANT, v, v.getSerializedName());
@@ -475,6 +801,83 @@ final class TabContents {
             b.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
         }
         return b.toString();
+    }
+
+    // ---------------------------------------------------------------- sulfur cubes
+
+    private static final String[] SULFUR_ITEMS = {
+            "sulfur", "potent_sulfur", "sulfur_spike", "sulfur_slab", "sulfur_stairs", "sulfur_wall",
+            "polished_sulfur", "polished_sulfur_slab", "polished_sulfur_stairs", "polished_sulfur_wall",
+            "sulfur_bricks", "sulfur_brick_slab", "sulfur_brick_stairs", "sulfur_brick_wall",
+            "chiseled_sulfur", "sulfur_cube_bucket", "sulfur_cube_spawn_egg"
+    };
+
+    private static final String[] SULFUR_SPECIAL_BLOCKS = {
+            "bedrock", "command_block", "spawner", "dragon_egg", "barrier",
+            "beacon", "netherite_block", "diamond_block", "end_portal_frame", "tnt"
+    };
+
+    /**
+     * Dedicated Sulfur Cubes tab: every sulfur block/item, special Sulfur Cube states (baby,
+     * age-locked, giant, primed), every item in every SulfurCubeArchetype as both a Sulfur Cube
+     * Bucket and Spawn Egg, plus iconic unobtainable blocks absorbed into Sulfur Cubes.
+     */
+    static void sulfurCubes(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
+        for (String id : SULFUR_ITEMS) {
+            ItemStack s = itemOf(id);
+            if (!s.isEmpty()) out.accept(s);
+        }
+        // Special Sulfur Cube NBT states
+        String[][] states = {
+                {"sulfur_cube_spawn_egg", "{id:\"minecraft:sulfur_cube\",Size:1,age:-24000,age_locked:1b}", "&ePermanent Baby Sulfur Cube"},
+                {"sulfur_cube_spawn_egg", "{id:\"minecraft:sulfur_cube\",Size:2}", "&eAdult Sulfur Cube"},
+                {"sulfur_cube_spawn_egg", "{id:\"minecraft:sulfur_cube\",Size:10}", "&eGiant Sulfur Cube"},
+                {"sulfur_cube_spawn_egg", "{id:\"minecraft:sulfur_cube\",fuse:80}", "&cPrimed Sulfur Cube"},
+        };
+        for (String[] st : states) {
+            ItemStack egg = preset(params, st[0], "{\"minecraft:entity_data\":" + st[1] + "}");
+            if (!egg.isEmpty()) out.accept(name(egg, st[2]));
+        }
+        // Permanent baby Sulfur Cube Bucket
+        ItemStack babyBucket = preset(params, "sulfur_cube_bucket", "{\"minecraft:bucket_entity_data\":{age:-24000,age_locked:1b}}");
+        if (!babyBucket.isEmpty()) out.accept(name(babyBucket, "&ePermanent Baby Sulfur Cube Bucket"));
+
+        // Every SulfurCubeArchetype and every item it accepts, as both Bucket and Spawn Egg.
+        params.holders().lookup(Registries.SULFUR_CUBE_ARCHETYPE).ifPresent(archetypes -> {
+            List<Holder.Reference<net.minecraft.world.entity.SulfurCubeArchetype>> sorted = new ArrayList<>();
+            archetypes.listElements().forEach(sorted::add);
+            sorted.sort((a, b) -> ItemData.holderId(a).compareTo(ItemData.holderId(b)));
+            for (var arch : sorted) {
+                String archId = ItemData.holderId(arch);
+                String archLabel = pretty(archId.substring(archId.indexOf(':') + 1));
+                for (Holder<Item> itemHolder : arch.value().items()) {
+                    Item absorbed = itemHolder.value();
+                    if (absorbed == Items.AIR) continue;
+                    addSulfurContentPair(out, absorbed, archLabel);
+                }
+            }
+        });
+
+        // Iconic / unobtainable blocks absorbed into Sulfur Cubes.
+        for (String blockId : SULFUR_SPECIAL_BLOCKS) {
+            Item absorbed = ItemData.itemById("minecraft:" + blockId).orElse(Items.AIR);
+            if (absorbed != Items.AIR) addSulfurContentPair(out, absorbed, "Custom");
+        }
+    }
+
+    private static void addSulfurContentPair(SafeOutput out, Item absorbed, String archetypeLabel) {
+        ItemStack contentStack = new ItemStack(absorbed);
+        if (contentStack.isEmpty()) return;
+        net.minecraft.world.item.component.SulfurCubeContent content = net.minecraft.world.item.component.SulfurCubeContent.ofNonEmpty(contentStack);
+        Component blockName = contentStack.getHoverName();
+        for (String[] form : new String[][]{{"sulfur_cube_bucket", "Sulfur Cube Bucket"}, {"sulfur_cube_spawn_egg", "Sulfur Cube"}}) {
+            ItemStack stack = itemOf(form[0]);
+            if (stack.isEmpty()) continue;
+            stack.set(DataComponents.SULFUR_CUBE_CONTENT, content);
+            stack.set(DataComponents.ITEM_NAME, Component.literal(archetypeLabel + " " + form[1] + " (")
+                    .append(blockName).append(")"));
+            out.accept(stack);
+        }
     }
 
     // ---------------------------------------------------------------- nearby players

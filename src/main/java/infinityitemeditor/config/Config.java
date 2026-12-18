@@ -35,6 +35,8 @@ public class Config {
     public boolean containerPeekEnabled = true;
     /** Every mob variant as a bucket or spawn egg (blue axolotls, cat breeds, named tropical fish...). */
     public boolean variantsTabEnabled = true;
+    /** Dedicated Sulfur Cubes tab: every sulfur item, archetype, and absorbed block variant. */
+    public boolean sulfurCubesTabEnabled = true;
     public boolean savedItemsTabEnabled = true;
     public boolean hiddenItemsTabEnabled = true;
     public boolean presetsTabEnabled = true;
@@ -76,6 +78,8 @@ public class Config {
     public boolean dedupeChat = false;
     /** Scrambled (obfuscated, §k) text in chat is shown plainly. Toggled with the chat reveal key. */
     public boolean chatRevealObfuscated = false;
+    /** Chat says who hit you with which potion (or tipped arrow) and what effect it gave you. */
+    public boolean potionHitLog = true;
     /** Tooltips use the editor style's colors when a non-vanilla style is active. */
     public boolean styledTooltips = true;
     /** Player head items spin slowly (the original's HeadRenderer, revived). */

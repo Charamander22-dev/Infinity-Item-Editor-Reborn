@@ -30,7 +30,7 @@ public final class ModTabs {
     private static final List<CreativeModeTab> DYNAMIC = new ArrayList<>();
     /** Tabs with their own search bar whose items also show in the vanilla search tab. */
     private static final java.util.Set<String> IN_VANILLA_SEARCH = java.util.Set.of(
-            "hidden", "block_states", "unobtainable", "mob_variants", "saved");
+            "hidden", "block_states", "unobtainable", "mob_variants", "sulfur_cubes", "saved");
 
     private ModTabs() {
     }
@@ -68,6 +68,14 @@ public final class ModTabs {
                 icon.set(net.minecraft.core.component.DataComponents.AXOLOTL_VARIANT, net.minecraft.world.entity.animal.axolotl.Axolotl.Variant.BLUE);
                 return icon;
             }, true, TabContents::variants);
+        }
+        if (config.sulfurCubesTabEnabled) {
+            register("sulfur_cubes", "itemGroup.infinityitemeditor.sulfurcubes", () -> {
+                ItemStack icon = new ItemStack(Items.SULFUR_CUBE_BUCKET);
+                icon.set(net.minecraft.core.component.DataComponents.SULFUR_CUBE_CONTENT,
+                        net.minecraft.world.item.component.SulfurCubeContent.ofNonEmpty(new ItemStack(Items.TNT)));
+                return icon;
+            }, true, TabContents::sulfurCubes);
         }
         if (config.nearbyPlayersTabEnabled) {
             nearbyPlayers = register("nearby_players", "itemGroup.infinityitemeditor.nearbyplayers", () -> new ItemStack(Items.PLAYER_HEAD), true,
