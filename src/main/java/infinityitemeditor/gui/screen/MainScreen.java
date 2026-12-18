@@ -329,6 +329,12 @@ public class MainScreen extends ItemEditScreen {
                         s -> s.has(DataComponents.FIREWORKS) || s.is(net.minecraft.world.item.Items.FIREWORK_ROCKET)));
                 list.add(new Entry("gui.firework_explosion", () -> new FireworkScreen(this, session),
                         s -> s.has(DataComponents.FIREWORK_EXPLOSION) || s.is(net.minecraft.world.item.Items.FIREWORK_STAR)));
+                list.add(new Entry("gui.mapdecorations", component(DataComponents.MAP_DECORATIONS),
+                        s -> s.has(DataComponents.MAP_DECORATIONS) || s.is(net.minecraft.world.item.Items.FILLED_MAP)));
+                list.add(new Entry("gui.potdecorations", component(DataComponents.POT_DECORATIONS),
+                        s -> s.has(DataComponents.POT_DECORATIONS) || s.is(net.minecraft.world.item.Items.DECORATED_POT)));
+                list.add(new Entry("gui.signtext", component(DataComponents.SIGN_TEXT_FRONT),
+                        s -> s.has(DataComponents.SIGN_TEXT_FRONT) || s.is(net.minecraft.tags.ItemTags.SIGNS) || s.is(net.minecraft.tags.ItemTags.HANGING_SIGNS)));
             }
             case 1 -> {
                 list.add(new Entry("gui.abilities", () -> new AbilitiesScreen(this, session)));
@@ -345,6 +351,13 @@ public class MainScreen extends ItemEditScreen {
                 list.add(new Entry("gui.head", () -> new HeadScreen(this, session), s -> s.has(DataComponents.PROFILE) || s.is(net.minecraft.world.item.Items.PLAYER_HEAD)));
                 list.add(new Entry("gui.food", component(DataComponents.FOOD), has(DataComponents.FOOD)));
                 list.add(new Entry("gui.consumable", component(DataComponents.CONSUMABLE), has(DataComponents.CONSUMABLE)));
+                list.add(new Entry("gui.goathorn", component(DataComponents.INSTRUMENT),
+                        s -> s.has(DataComponents.INSTRUMENT) || s.is(net.minecraft.world.item.Items.GOAT_HORN)));
+                list.add(new Entry("gui.jukebox", component(DataComponents.JUKEBOX_PLAYABLE), has(DataComponents.JUKEBOX_PLAYABLE)));
+                list.add(new Entry("gui.noteblocksound", component(DataComponents.NOTE_BLOCK_SOUND),
+                        s -> s.has(DataComponents.NOTE_BLOCK_SOUND) || s.is(net.minecraft.world.item.Items.PLAYER_HEAD)));
+                list.add(new Entry("gui.recipes", component(DataComponents.RECIPES),
+                        s -> s.has(DataComponents.RECIPES) || s.is(net.minecraft.world.item.Items.KNOWLEDGE_BOOK)));
             }
             default -> {
                 java.util.function.Predicate<ItemStack> entity = s -> s.has(DataComponents.ENTITY_DATA)
@@ -364,6 +377,14 @@ public class MainScreen extends ItemEditScreen {
                 list.add(new Entry("gui.weapon", component(DataComponents.WEAPON), has(DataComponents.WEAPON)));
                 list.add(new Entry("gui.maxstack", component(DataComponents.MAX_STACK_SIZE)));
                 list.add(new Entry("gui.lock", component(DataComponents.LOCK)));
+                list.add(new Entry("gui.sulfurcube", component(DataComponents.SULFUR_CUBE_CONTENT),
+                        s -> s.has(DataComponents.SULFUR_CUBE_CONTENT) || is(net.minecraft.world.item.Items.SULFUR_CUBE_BUCKET, net.minecraft.world.item.Items.SULFUR_CUBE_SPAWN_EGG).test(s)));
+                list.add(new Entry("gui.projectiles", component(DataComponents.CHARGED_PROJECTILES),
+                        s -> s.has(DataComponents.CHARGED_PROJECTILES) || s.is(net.minecraft.world.item.Items.CROSSBOW)));
+                list.add(new Entry("gui.bees", component(DataComponents.BEES),
+                        s -> s.has(DataComponents.BEES) || is(net.minecraft.world.item.Items.BEEHIVE, net.minecraft.world.item.Items.BEE_NEST).test(s)));
+                list.add(new Entry("gui.lodestone", component(DataComponents.LODESTONE_TRACKER),
+                        s -> s.has(DataComponents.LODESTONE_TRACKER) || s.is(net.minecraft.world.item.Items.COMPASS)));
             }
         }
         return list;
