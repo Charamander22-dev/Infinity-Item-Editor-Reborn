@@ -842,7 +842,7 @@ final class TabContents {
         ItemStack babyBucket = preset(params, "sulfur_cube_bucket", "{\"minecraft:bucket_entity_data\":{age:-24000,age_locked:1b}}");
         if (!babyBucket.isEmpty()) out.accept(name(babyBucket, "&ePermanent Baby Sulfur Cube Bucket"));
 
-        // Every SulfurCubeArchetype and every item it accepts, as both Bucket and Spawn Egg.
+        // Every SulfurCubeArchetype and every item it accepts, as a Sulfur Cube Bucket.
         params.holders().lookup(Registries.SULFUR_CUBE_ARCHETYPE).ifPresent(archetypes -> {
             List<Holder.Reference<net.minecraft.world.entity.SulfurCubeArchetype>> sorted = new ArrayList<>();
             archetypes.listElements().forEach(sorted::add);
@@ -853,31 +853,27 @@ final class TabContents {
                 for (Holder<Item> itemHolder : arch.value().items()) {
                     Item absorbed = itemHolder.value();
                     if (absorbed == Items.AIR) continue;
-                    addSulfurContentPair(out, absorbed, archLabel);
+                    addSulfurBucket(out, absorbed, archLabel);
                 }
             }
         });
 
-        // Iconic / unobtainable blocks absorbed into Sulfur Cubes.
+        // Iconic / unobtainable blocks absorbed into Sulfur Cube Buckets.
         for (String blockId : SULFUR_SPECIAL_BLOCKS) {
             Item absorbed = ItemData.itemById("minecraft:" + blockId).orElse(Items.AIR);
-            if (absorbed != Items.AIR) addSulfurContentPair(out, absorbed, "Custom");
+            if (absorbed != Items.AIR) addSulfurBucket(out, absorbed, "Custom");
         }
     }
 
-    private static void addSulfurContentPair(SafeOutput out, Item absorbed, String archetypeLabel) {
+    private static void addSulfurBucket(SafeOutput out, Item absorbed, String archetypeLabel) {
         ItemStack contentStack = new ItemStack(absorbed);
         if (contentStack.isEmpty()) return;
-        net.minecraft.world.item.component.SulfurCubeContent content = net.minecraft.world.item.component.SulfurCubeContent.ofNonEmpty(contentStack);
-        Component blockName = contentStack.getHoverName();
-        for (String[] form : new String[][]{{"sulfur_cube_bucket", "Sulfur Cube Bucket"}, {"sulfur_cube_spawn_egg", "Sulfur Cube"}}) {
-            ItemStack stack = itemOf(form[0]);
-            if (stack.isEmpty()) continue;
-            stack.set(DataComponents.SULFUR_CUBE_CONTENT, content);
-            stack.set(DataComponents.ITEM_NAME, Component.literal(archetypeLabel + " " + form[1] + " (")
-                    .append(blockName).append(")"));
-            out.accept(stack);
-        }
+        ItemStack stack = itemOf("sulfur_cube_bucket");
+        if (stack.isEmpty()) return;
+        stack.set(DataComponents.SULFUR_CUBE_CONTENT, net.minecraft.world.item.component.SulfurCubeContent.ofNonEmpty(contentStack));
+        stack.set(DataComponents.ITEM_NAME, Component.literal(archetypeLabel + " Sulfur Cube Bucket (")
+                .append(contentStack.getHoverName()).append(")"));
+        out.accept(stack);
     }
 
     // ---------------------------------------------------------------- nearby players
