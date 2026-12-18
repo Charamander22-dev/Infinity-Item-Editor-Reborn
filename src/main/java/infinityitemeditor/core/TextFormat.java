@@ -44,7 +44,7 @@ public final class TextFormat {
                     String hex = text.substring(i + 2, i + 8);
                     if (hex.matches("[0-9a-fA-F]{6}")) {
                         flush(root, segment, style);
-                        style = Style.EMPTY.withColor(TextColor.fromRgb(Integer.parseInt(hex, 16)));
+                        style = style.withColor(TextColor.fromRgb(Integer.parseInt(hex, 16)));
                         i += 8;
                         continue;
                     }
@@ -55,8 +55,8 @@ public final class TextFormat {
                     if (format == ChatFormatting.RESET) {
                         style = Style.EMPTY;
                     } else if (isColor(format)) {
-                        // Like vanilla, a color code clears the styles before it.
-                        style = Style.EMPTY.applyFormat(format);
+                        // Keep active styles (bold, italic, underline...) across color changes until &r resets.
+                        style = style.withColor(format);
                     } else {
                         style = style.applyFormat(format);
                     }
@@ -137,7 +137,7 @@ public final class TextFormat {
             } else {
                 sb.append(String.format("&#%06X", color.getValue() & 0xFFFFFF));
             }
-            base = Style.EMPTY.withColor(color);
+            base = base.withColor(color);
         }
         if (style.isObfuscated() && !base.isObfuscated()) sb.append("&k");
         if (style.isBold() && !base.isBold()) sb.append("&l");
