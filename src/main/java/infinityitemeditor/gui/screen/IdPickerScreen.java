@@ -68,7 +68,11 @@ public class IdPickerScreen extends ParentScreen {
             new Source("data component", Registries.DATA_COMPONENT_TYPE),
             new Source("loot table", Registries.LOOT_TABLE),
             new Source("dimension", Registries.DIMENSION),
-            new Source("consume effect", Registries.CONSUME_EFFECT_TYPE));
+            new Source("consume effect", Registries.CONSUME_EFFECT_TYPE),
+            new Source("pottery pattern", Registries.DECORATED_POT_PATTERN),
+            new Source("block transformer", Registries.BLOCK_TRANSFORMER),
+            new Source("villager profession", Registries.VILLAGER_PROFESSION),
+            new Source("map decoration", Registries.MAP_DECORATION_TYPE));
 
     /** The source with this name, or null. */
     public static @Nullable Source source(@Nullable String name) {

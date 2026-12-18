@@ -68,8 +68,10 @@ public final class ComponentSchemas {
 
     private static final double NO = Double.NaN;
     private static final Map<DataComponentType<?>, Schema> OBJECTS = new IdentityHashMap<>();
-    /** Components whose value is a single plain value (a number, id, enum...). */
+    /** Components whose value is a single plain value (a number, id, enum...) or top-level list. */
     private static final Map<DataComponentType<?>, Field> VALUES = new IdentityHashMap<>();
+    /** Components whose value is a map from arbitrary string keys to structured entries (e.g. map_decorations). */
+    private static final Map<DataComponentType<?>, Schema> MAP_ENTRIES = new IdentityHashMap<>();
 
     private ComponentSchemas() {
     }
@@ -203,6 +205,19 @@ public final class ComponentSchemas {
                 b("HasVisualFire", "Looks on fire", "Shows flames without burning.", false, false),
                 b("IsBaby", "Baby", "Zombies, piglins and other mobs that save babies this way.", false, false),
                 i("Age", "Age (ticks)", "Negative is a baby that grows up after that many ticks.", false, 0, NO, NO),
+                b("AgeLocked", "Permanent baby", "Keeps an ageable mob from growing up.", false, false),
+                b("Invisible", "Invisible", "Invisible item frames, armor stands and mobs.", false, false),
+                b("Fixed", "Fixed (item frame)", "Item frame cannot be broken or rotated.", false, false),
+                b("ShowBottom", "Show base (end crystal)", "Whether an end crystal shows its bedrock base.", false, true),
+                i("Size", "Size (slime/magma/sulfur)", "Size of slime, magma cube or sulfur cube.", false, 1, 0, 127),
+                i("size", "Size (phantom)", "Size of a phantom.", false, 0, 0, 64),
+                b("powered", "Charged (creeper)", "Gives a creeper its charged aura.", false, false),
+                b("ignited", "Ignited (creeper)", "Creeper immediately explodes when spawned.", false, false),
+                i("ExplosionRadius", "Explosion radius (creeper)", "Blast power of a creeper (default 3).", false, 3, 0, 127),
+                b("Johnny", "Johnny (vindicator)", "Vindicator attacks all mobs.", false, false),
+                b("Pumpkin", "Pumpkin (snow golem)", "Whether a snow golem wears a pumpkin.", false, true),
+                b("Sheared", "Sheared", "Sheared sheep or bogged.", false, false),
+                b("IsImmuneToZombification", "Overworld-safe", "Piglin/hoglin does not zombify in the Overworld.", false, false),
                 f("Health", "Health", "Current health points (2 = one heart).", false, 20.0, 0, 1024),
                 s("Fire", "Fire (ticks)", "Ticks it keeps burning; -1 is not burning.", false, -1, -32768, 32767),
                 s("Air", "Air (ticks)", "Breath left underwater.", false, 300, -32768, 32767),
@@ -351,7 +366,48 @@ public final class ComponentSchemas {
                 b("NoAI", "No AI", "", false, false), b("Silent", "Silent", "", false, false),
                 b("NoGravity", "No gravity", "", false, false), b("Glowing", "Glowing", "", false, false),
                 b("Invulnerable", "Invulnerable", "", false, false), f("Health", "Health", "", false, 3.0, 0, 1024),
-                i("Age", "Age (ticks)", "Negative: a baby.", false, 0, NO, NO)));
+                i("Age", "Age (ticks)", "Negative: a baby.", false, 0, NO, NO),
+                i("age", "Age (sulfur cube)", "Negative: a baby sulfur cube.", false, 0, NO, NO),
+                b("age_locked", "Age locked (sulfur cube)", "Keeps a baby sulfur cube from growing.", false, false)));
+        OBJECTS.put(DataComponents.INSTRUMENT, schema(
+                id("sound_event", "Sound", "Any sound event played when blown (e.g. minecraft:entity.ender_dragon.growl).", true, "sound", "minecraft:item.goat_horn.sound.0"),
+                f("use_duration", "Duration (seconds)", "How long the horn plays / cools down (vanilla: 7).", true, 7.0, 0, 60),
+                f("range", "Range (blocks)", "How far away the sound can be heard (vanilla: 256).", true, 256.0, 1, 1024),
+                i("durability_damage", "Durability cost", "Durability lost per blow (0 = none).", false, 0, 0, 100),
+                t("description", "Label", "Gray subtitle shown under the horn's name.", true, "Custom Horn")));
+        OBJECTS.put(DataComponents.SULFUR_CUBE_CONTENT, itemStack());
+        Schema signText = schema(
+                values("messages", "Lines (4)", "The 4 lines of text on this side of the sign.", true, t("", "", "", true, "")),
+                e("color", "Text color", "Dye color of the sign text.", false, "black", dyes()),
+                b("has_glowing_text", "Glowing text", "Makes the sign text glow.", false, false));
+        OBJECTS.put(DataComponents.SIGN_TEXT_FRONT, signText);
+        OBJECTS.put(DataComponents.SIGN_TEXT_BACK, signText);
+        OBJECTS.put(DataComponents.POT_DECORATIONS, schema(
+                obj("back", "Back side", "Pottery sherd or brick on the back face.", false, itemStack()),
+                obj("left", "Left side", "Pottery sherd or brick on the left face.", false, itemStack()),
+                obj("right", "Right side", "Pottery sherd or brick on the right face.", false, itemStack()),
+                obj("front", "Front side", "Pottery sherd or brick on the front face.", false, itemStack())));
+
+        MAP_ENTRIES.put(DataComponents.MAP_DECORATIONS, schema(
+                id("type", "Icon", "Map marker icon (red_x, mansion, monument, banner_red...).", true, "map decoration", "minecraft:red_x"),
+                d("x", "World X", "X coordinate in the world.", true, 0.0, NO, NO),
+                d("z", "World Z", "Z coordinate in the world.", true, 0.0, NO, NO),
+                f("rotation", "Rotation", "Angle in degrees (0 to 360).", true, 0.0, 0, 360)));
+
+        VALUES.put(DataComponents.CHARGED_PROJECTILES, list("", "Loaded projectiles", "Arrows, fireworks or other items loaded in a crossbow.", true,
+                schema(id("id", "Projectile", "Item loaded into the crossbow.", true, "item", "minecraft:arrow"),
+                        i("count", "Count", "Stack size (usually 1).", false, 1, 1, 99))));
+        VALUES.put(DataComponents.BEES, list("", "Bees", "Bees stored inside a beehive or bee nest.", true, schema(
+                obj("entity_data", "Bee data", "The bee entity stored inside.", true, schema(
+                        id("id", "Entity", "Usually minecraft:bee.", true, "entity", "minecraft:bee"),
+                        b("HasNectar", "Has nectar", "Bee is carrying pollen.", false, false),
+                        b("HasStung", "Has stung", "Bee has lost its stinger.", false, false),
+                        t("CustomName", "Name", "Custom name of the bee.", false, ""),
+                        i("Age", "Age (ticks)", "Negative is a baby bee.", false, 0, NO, NO))),
+                i("ticks_in_hive", "Ticks in hive", "How long the bee has been inside.", true, 0, 0, NO),
+                i("min_ticks_in_hive", "Min ticks in hive", "Minimum ticks before leaving (vanilla: 600).", true, 600, 0, NO))));
+        VALUES.put(DataComponents.RECIPES, values("", "Recipes", "Recipe ids unlocked when a Knowledge Book is used.", true,
+                id("", "Recipe", "Recipe id (usually an item id).", true, "item", "minecraft:diamond_sword")));
         OBJECTS.put(DataComponents.BLOCK_ENTITY_DATA, schema(
                 id("id", "Block entity", "Which block entity the data is for.", true, "block entity", "minecraft:chest"),
                 t("CustomName", "Name", "Name of the container.", false, ""),
@@ -371,9 +427,13 @@ public final class ComponentSchemas {
         VALUES.put(DataComponents.BREAK_SOUND, id("", "Break sound", "Sound when it breaks.", true, "sound", "minecraft:entity.item.break"));
         VALUES.put(DataComponents.NOTE_BLOCK_SOUND, id("", "Note block sound", "Sound a head plays on a note block.", true, "sound", "minecraft:entity.pig.ambient"));
         VALUES.put(DataComponents.JUKEBOX_PLAYABLE, id("", "Song", "Song it plays in a jukebox.", true, "jukebox song", "minecraft:cat"));
-        VALUES.put(DataComponents.INSTRUMENT, id("", "Horn sound", "Goat horn sound.", true, "instrument", "minecraft:ponder_goat_horn"));
         VALUES.put(DataComponents.PROVIDES_TRIM_MATERIAL, id("", "Trim material", "Material it gives in a smithing table.", true, "trim material", "minecraft:diamond"));
         VALUES.put(DataComponents.PROVIDES_BANNER_PATTERNS, set("", "Banner patterns", "A pattern, a list or a #tag it unlocks in the loom.", true, "banner pattern", "#minecraft:pattern_item/flower"));
+        VALUES.put(DataComponents.PROVIDES_POTTERY_PATTERN, id("", "Pottery pattern", "Pattern it gives a decorated pot.", true, "pottery pattern", "minecraft:angler"));
+        VALUES.put(DataComponents.BLOCK_TRANSFORMER, id("", "Block transformer", "Right-click block transformation (shovel/axe/hoe).", true, "block transformer", "minecraft:axe"));
+        VALUES.put(DataComponents.ADDITIONAL_TRADE_COST, i("", "Extra trade cost", "Extra items a villager charges.", true, 0, -64, 64));
+        VALUES.put(DataComponents.MAP_POST_PROCESSING, e("", "Map post-processing", "Next cartography table action.", true, "lock", "lock", "scale"));
+        VALUES.put(DataComponents.CUSHION_COLOR, e("", "Cushion color", "Color of a cushion.", true, "white", dyes()));
         VALUES.put(DataComponents.USE_REMAINDER, id("", "Leaves behind", "Item left after it is used up.", true, "item", "minecraft:bowl"));
         VALUES.put(DataComponents.RARITY, e("", "Rarity", "Name color.", true, "common", "common", "uncommon", "rare", "epic"));
         VALUES.put(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, b("", "Glint", "Force the enchantment shine on or off.", true, true));
@@ -431,12 +491,17 @@ public final class ComponentSchemas {
         return OBJECTS.get(type);
     }
 
-    /** The spec of a component whose value is a single plain value, or null. */
+    /** The spec of a component whose value is a single plain value or top-level list, or null. */
     public static @Nullable Field value(DataComponentType<?> type) {
         return VALUES.get(type);
     }
 
+    /** The entry schema of a component whose value is a map of named entries, or null. */
+    public static @Nullable Schema mapEntry(DataComponentType<?> type) {
+        return MAP_ENTRIES.get(type);
+    }
+
     public static boolean has(DataComponentType<?> type) {
-        return OBJECTS.containsKey(type) || VALUES.containsKey(type);
+        return OBJECTS.containsKey(type) || VALUES.containsKey(type) || MAP_ENTRIES.containsKey(type);
     }
 }

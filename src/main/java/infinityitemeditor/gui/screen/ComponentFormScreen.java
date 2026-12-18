@@ -138,6 +138,15 @@ public class ComponentFormScreen extends ItemEditScreen {
 
     /** The component's value as a tag, or a working starting value when the item does not have it. */
     private Tag load() {
+        // A vanilla goat horn stores a preset id string ("minecraft:ponder_goat_horn"); expand it
+        // into its inline fields so the form lets you swap the sound to any SoundEvent directly.
+        if (type == net.minecraft.core.component.DataComponents.INSTRUMENT) {
+            var inst = stack().get(net.minecraft.core.component.DataComponents.INSTRUMENT);
+            if (inst != null) {
+                var encoded = net.minecraft.world.item.Instrument.DIRECT_CODEC.encodeStart(ItemData.ops(), inst.instrument().value()).result();
+                if (encoded.isPresent() && encoded.get() instanceof CompoundTag c) return c;
+            }
+        }
         String snbt = componentSnbt(type);
         if (!snbt.isEmpty()) {
             var parsed = ItemData.parseSnbt(snbt).result();
@@ -257,8 +266,9 @@ public class ComponentFormScreen extends ItemEditScreen {
                     }
                 }
             }
+            Schema mapEntry = path.isEmpty() ? ComponentSchemas.mapEntry(type) : null;
             for (String key : new ArrayList<>(c.keySet())) {
-                if (!known.contains(key)) collect(c.get(key), child(path, key), key, depth + 1, null, null, null);
+                if (!known.contains(key)) collect(c.get(key), child(path, key), key, depth + 1, null, mapEntry, null);
             }
         } else if (tag instanceof ListTag l) {
             rows.add(new Row(path, label, depth, Kind.LIST, spec, null, parent));
@@ -357,6 +367,7 @@ public class ComponentFormScreen extends ItemEditScreen {
             case COMPOUND, LIST -> {
                 boolean list = row.kind() == Kind.LIST;
                 boolean typedList = list && row.spec() != null && (row.spec().sub() != null || row.spec().element() != null);
+                Schema mapEntry = row.path().isEmpty() && !list ? ComponentSchemas.mapEntry(type) : null;
                 if (list || row.schema() == null) {
                     place(StyledButton.of(right - 22, 0, 20, 18, Component.literal("+"), () -> {
                         Tag t = at(row.path());
@@ -364,6 +375,12 @@ public class ComponentFormScreen extends ItemEditScreen {
                             Field spec = row.spec();
                             Tag fresh = spec.sub() != null ? parse(entryDefault(spec.sub())) : parse(spec.element().defaultSnbt());
                             if (fresh != null) l.add(fresh);
+                            structureChanged();
+                        } else if (mapEntry != null && t instanceof CompoundTag c) {
+                            int n = 1;
+                            while (c.contains("marker_" + n)) n++;
+                            Tag fresh = parse(entryDefault(mapEntry));
+                            if (fresh != null) c.put("marker_" + n, fresh);
                             structureChanged();
                         } else if (list && t instanceof ListTag l && !l.isEmpty()) {
                             // A list grows with a copy of its last entry.
