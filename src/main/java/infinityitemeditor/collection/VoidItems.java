@@ -73,7 +73,32 @@ public final class VoidItems {
     }
 
     /** Records an item if it has custom components and is not already in the Void cache. */
-    public static boolean record(ItemStack stack) {
+    public static synchronized boolean record(ItemStack stack) {
+        if (!recordInternal(stack)) return false;
+        save();
+        notifyAdded(stack);
+        return true;
+    }
+
+    /** Records a batch of items from a single network packet with only one disk flush. */
+    public static synchronized int recordBatch(Iterable<ItemStack> stacks) {
+        if (!Config.get().voidTabEnabled || stacks == null) return 0;
+        int added = 0;
+        ItemStack lastAdded = null;
+        for (ItemStack stack : stacks) {
+            if (recordInternal(stack)) {
+                added++;
+                lastAdded = stack;
+            }
+        }
+        if (added > 0) {
+            save();
+            if (lastAdded != null) notifyAdded(lastAdded);
+        }
+        return added;
+    }
+
+    private static boolean recordInternal(ItemStack stack) {
         if (!Config.get().voidTabEnabled || stack == null || stack.isEmpty()) return false;
         if (stack.getComponentsPatch().isEmpty()) return false;
         if (Config.get().voidTabHideHeads && stack.is(Items.PLAYER_HEAD)) return false;
@@ -90,14 +115,16 @@ public final class VoidItems {
             String removed = lines.removeLast();
             seen.remove(removed);
         }
-        save();
+        return true;
+    }
+
+    private static void notifyAdded(ItemStack stack) {
         if (Config.get().voidAddNotification) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
                 mc.player.sendOverlayMessage(Component.translatable("gui.void.added", stack.getHoverName()));
             }
         }
-        return true;
     }
 
     /** Recursively scans a chat message for any show_item hover events and records them. */

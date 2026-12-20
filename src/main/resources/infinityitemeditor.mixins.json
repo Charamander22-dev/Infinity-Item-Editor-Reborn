@@ -23,7 +23,8 @@
 		"ShieldSpecialRendererMixin",
 		"StringDecomposerMixin",
 		"StringUtilMixin",
-		"TooltipRenderUtilMixin"
+		"TooltipRenderUtilMixin",
+		"VoidPacketCaptureMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
