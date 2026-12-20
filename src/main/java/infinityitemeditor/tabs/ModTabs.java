@@ -3,8 +3,8 @@ package infinityitemeditor.tabs;
 import infinityitemeditor.InfinityItemEditor;
 import infinityitemeditor.collection.Heads;
 import infinityitemeditor.collection.SavedItems;
+import infinityitemeditor.compat.LoaderPlatform;
 import infinityitemeditor.config.Config;
-import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -151,7 +151,7 @@ public final class ModTabs {
 
     private static CreativeModeTab register(String id, String titleKey, Supplier<ItemStack> icon, boolean dynamic,
                                  BiConsumer<CreativeModeTab.ItemDisplayParameters, SafeOutput> contents) {
-        CreativeModeTab.Builder builder = FabricCreativeModeTab.builder();
+        CreativeModeTab.Builder builder = LoaderPlatform.creativeTabBuilder();
         // Tabs with a search bar get the vanilla search background, which has the text field.
         if (dynamic) builder.backgroundTexture(CreativeModeTab.createTextureLocation("item_search"));
         CreativeModeTab tab = builder
@@ -175,7 +175,7 @@ public final class ModTabs {
                     }
                 })
                 .build();
-        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Identifier.fromNamespaceAndPath(InfinityItemEditor.MODID, id), tab);
+        LoaderPlatform.registerCreativeTab(Identifier.fromNamespaceAndPath(InfinityItemEditor.MODID, id), tab);
         if (dynamic) DYNAMIC.add(tab);
         return tab;
     }

@@ -1,11 +1,9 @@
 package infinityitemeditor.gui;
 
+import infinityitemeditor.compat.LoaderPlatform;
 import infinityitemeditor.compat.McCompat;
 import infinityitemeditor.core.ItemActions;
 import infinityitemeditor.tabs.ModTabs;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.Font;
@@ -37,13 +35,13 @@ public final class ChatItemGrab {
     }
 
     public static void register() {
-        ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+        LoaderPlatform.onScreenInit((mc, screen, addWidget) -> {
             if (!(screen instanceof ChatScreen)) return;
             McCompat.afterExtract(screen, (s, g, mx, my) -> {
                 mouseX = mx;
                 mouseY = my;
             });
-            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
+            LoaderPlatform.onScreenAllowMouse(screen, (s, event) -> {
                 int button = event.button();
                 if (button != RIGHT && button != MIDDLE) return true;
                 ItemStack stack = itemAt(mc, (int) event.x(), (int) event.y());
@@ -51,7 +49,7 @@ public final class ChatItemGrab {
                 take(mc, stack, button == RIGHT && event.hasShiftDown());
                 return false;
             });
-            ScreenKeyboardEvents.allowKeyPress(screen).register((s, key) -> {
+            LoaderPlatform.onScreenAllowKey(screen, (s, key) -> {
                 if (!key.hasControlDown()) return true;
                 boolean give = key.key() == InputConstants.KEY_N;
                 boolean save = key.key() == InputConstants.KEY_K;

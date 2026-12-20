@@ -6,7 +6,7 @@ import com.google.gson.JsonParseException;
 import com.mojang.blaze3d.platform.NativeImage;
 import infinityitemeditor.InfinityItemEditor;
 import infinityitemeditor.compat.McCompat;
-import net.fabricmc.loader.api.FabricLoader;
+import infinityitemeditor.compat.LoaderPlatform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
@@ -80,7 +80,7 @@ public final class PlayerInfo {
     }
 
     private static Path dataDir() {
-        return FabricLoader.getInstance().getGameDir().resolve("infinityitemeditor-data");
+        return LoaderPlatform.gameDir().resolve("infinityitemeditor-data");
     }
 
     private static Path dir() {

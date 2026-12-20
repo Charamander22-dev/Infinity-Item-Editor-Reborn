@@ -38,7 +38,7 @@ public class ExternalNbtScreen extends ItemEditScreen {
     }
 
     private static Path dataDir() {
-        return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("infinityitemeditor-data");
+        return infinityitemeditor.compat.LoaderPlatform.gameDir().resolve("infinityitemeditor-data");
     }
 
     @Override

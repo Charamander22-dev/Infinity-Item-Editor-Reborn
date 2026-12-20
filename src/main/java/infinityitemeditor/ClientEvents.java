@@ -1,16 +1,13 @@
 package infinityitemeditor;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import infinityitemeditor.compat.LoaderPlatform;
 import infinityitemeditor.config.Config;
 import infinityitemeditor.core.ItemActions;
 import infinityitemeditor.gui.screen.HeadCollectionScreen;
 import infinityitemeditor.gui.screen.MainScreen;
 import infinityitemeditor.tooltip.ClientContainerPreview;
 import infinityitemeditor.tooltip.ContainerPreview;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
@@ -44,38 +41,38 @@ public final class ClientEvents {
     }
 
     public static void register() {
-        editor = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.editor", InputConstants.KEY_U, CATEGORY));
-        headCollection = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.headcollection", InputConstants.KEY_V, CATEGORY));
-        barrierToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.barriertoggle", InputConstants.KEY_B, CATEGORY));
-        invisibleToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.invisibletoggle", InputConstants.UNKNOWN.getValue(), CATEGORY));
-        offhandSwing = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.offhandswing", InputConstants.UNKNOWN.getValue(), CATEGORY));
+        editor = LoaderPlatform.registerKey(new KeyMapping("key.editor", InputConstants.KEY_U, CATEGORY));
+        headCollection = LoaderPlatform.registerKey(new KeyMapping("key.headcollection", InputConstants.KEY_V, CATEGORY));
+        barrierToggle = LoaderPlatform.registerKey(new KeyMapping("key.barriertoggle", InputConstants.KEY_B, CATEGORY));
+        invisibleToggle = LoaderPlatform.registerKey(new KeyMapping("key.invisibletoggle", InputConstants.UNKNOWN.getValue(), CATEGORY));
+        offhandSwing = LoaderPlatform.registerKey(new KeyMapping("key.offhandswing", InputConstants.UNKNOWN.getValue(), CATEGORY));
         // The original's debug key (H, only in debug builds): unbound here, set it in Controls.
-        saveCollection = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.debug", InputConstants.UNKNOWN.getValue(), CATEGORY));
+        saveCollection = LoaderPlatform.registerKey(new KeyMapping("key.debug", InputConstants.UNKNOWN.getValue(), CATEGORY));
         // Saves the hovered item (or the held one) to the Saved Items creative tab; again removes it.
-        saveItem = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.saveitem", InputConstants.KEY_K, CATEGORY));
+        saveItem = LoaderPlatform.registerKey(new KeyMapping("key.saveitem", InputConstants.KEY_K, CATEGORY));
         // Ctrl + middle click without the mouse: picks the looked-at block or entity with its full data.
-        pickData = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.pickdata", InputConstants.KEY_N, CATEGORY));
+        pickData = LoaderPlatform.registerKey(new KeyMapping("key.pickdata", InputConstants.KEY_N, CATEGORY));
         // Gives a key that opens the locked container (shulker box, chest...) held in the main hand.
-        makeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.makekey", InputConstants.KEY_J, CATEGORY));
+        makeKey = LoaderPlatform.registerKey(new KeyMapping("key.makekey", InputConstants.KEY_J, CATEGORY));
         // Copies the looked-at player's (or mob's) items into shulker boxes; full inventory with op.
-        copyInventory = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.copyinventory", InputConstants.KEY_O, CATEGORY));
+        copyInventory = LoaderPlatform.registerKey(new KeyMapping("key.copyinventory", InputConstants.KEY_O, CATEGORY));
         // Shows scrambled (obfuscated, §k) chat text as plain text; again scrambles it back.
-        revealObfuscated = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.chatreveal", InputConstants.KEY_I, CATEGORY));
+        revealObfuscated = LoaderPlatform.registerKey(new KeyMapping("key.chatreveal", InputConstants.KEY_I, CATEGORY));
         // The settings screen (also a button in the Escape menu): unbound, set it in Controls.
-        settings = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.settings", InputConstants.UNKNOWN.getValue(), CATEGORY));
+        settings = LoaderPlatform.registerKey(new KeyMapping("key.settings", InputConstants.UNKNOWN.getValue(), CATEGORY));
 
-        ClientTickEvents.END_CLIENT_TICK.register(ClientEvents::tick);
+        LoaderPlatform.onClientTick(ClientEvents::tick);
         // As in the original, the keys also work while an inventory or container screen is open.
-        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+        LoaderPlatform.onScreenInit((mc, screen, addWidget) -> {
             // The settings screen, from the Escape menu.
             if (screen instanceof net.minecraft.client.gui.screens.PauseScreen) {
-                net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(
+                addWidget.accept(
                         infinityitemeditor.gui.widget.StyledButton.of(4, 4, 90, 20, Component.translatable("gui.settings.open"),
                                 () -> mc.gui.setScreen(new infinityitemeditor.gui.screen.SettingsScreen(screen))));
                 return;
             }
             if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)) return;
-            net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.afterKeyPress(screen).register((s, key) -> containerKey(mc, s, key));
+            LoaderPlatform.onScreenAfterKey(screen, (s, key) -> containerKey(mc, s, key));
         });
         infinityitemeditor.gui.VanillaColorHelper.register();
         infinityitemeditor.gui.ChatItemGrab.register();
@@ -83,23 +80,25 @@ public final class ClientEvents {
         infinityitemeditor.render.MobHeldItems.register();
 
         // The original's chat handler: a message identical to the previous one is not shown again.
-        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
-            if (!overlay) {
-                infinityitemeditor.core.CursedItemLog.message(message);
-                infinityitemeditor.collection.VoidItems.scanChat(message);
-            }
-            return overlay || allowChat(message);
-        });
-        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) -> {
-            infinityitemeditor.collection.VoidItems.scanChat(message);
-            return allowChat(message);
-        });
+        LoaderPlatform.onChatReceive(
+                (message, overlay) -> {
+                    if (!overlay) {
+                        infinityitemeditor.core.CursedItemLog.message(message);
+                        infinityitemeditor.collection.VoidItems.scanChat(message);
+                    }
+                    return overlay || allowChat(message);
+                },
+                message -> {
+                    infinityitemeditor.collection.VoidItems.scanChat(message);
+                    return allowChat(message);
+                }
+        );
 
-        ClientTooltipComponentCallback.EVENT.register(data ->
+        LoaderPlatform.registerTooltip(data ->
                 data instanceof ContainerPreview preview ? new ClientContainerPreview(preview) : null);
 
         // Shift + right-click a player while holding a player head: the head gets that player's skin.
-        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+        LoaderPlatform.onUseEntity((player, level, hand, entity) -> {
             if (!level.isClientSide() || hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
                     || !(entity instanceof Player target)) {
                 return InteractionResult.PASS;

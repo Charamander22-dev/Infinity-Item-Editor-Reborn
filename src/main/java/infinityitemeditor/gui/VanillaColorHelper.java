@@ -1,11 +1,10 @@
 package infinityitemeditor.gui;
 
+import infinityitemeditor.compat.LoaderPlatform;
 import infinityitemeditor.compat.McCompat;
 import infinityitemeditor.config.Config;
 import infinityitemeditor.core.TextFormat;
 import infinityitemeditor.gui.widget.FormatPalette;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.ManageServerScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -27,10 +26,10 @@ public final class VanillaColorHelper {
     }
 
     public static void register() {
-        ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+        LoaderPlatform.onScreenInit((mc, screen, addWidget) -> {
             if (!Config.get().colorHelperOnVanillaScreens || !applies(screen)) return;
             McCompat.afterExtract(screen, (s, g, mouseX, mouseY) -> FormatPalette.draw(g, x(s), y(s), mouseX, mouseY, '§'));
-            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
+            LoaderPlatform.onScreenAllowMouse(screen, (s, event) -> {
                 ChatFormatting f = FormatPalette.codeAt(x(s), y(s), event.x(), event.y());
                 if (f == null) return true;
                 s.charTyped(new CharacterEvent('§'));

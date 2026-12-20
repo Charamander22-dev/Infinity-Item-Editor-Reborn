@@ -13,8 +13,7 @@ import infinityitemeditor.gui.screen.AbilitiesScreen;
 import infinityitemeditor.gui.screen.ComponentFormScreen;
 import infinityitemeditor.gui.screen.FireworkPreviewScreen;
 import infinityitemeditor.gui.screen.MainScreen;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.loader.api.FabricLoader;
+import infinityitemeditor.compat.LoaderPlatform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -70,7 +69,7 @@ public final class SmokeTest {
     public static void registerIfEnabled() {
         if (!Boolean.getBoolean("iie.smoketest")) return;
         InfinityItemEditor.LOGGER.info("SMOKE: smoke test enabled");
-        ClientTickEvents.END_CLIENT_TICK.register(SmokeTest::tick);
+        LoaderPlatform.onClientTick(SmokeTest::tick);
         // If the game is closed before the plan finishes, still write what was checked.
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             if (phase < 4) {
@@ -459,7 +458,7 @@ public final class SmokeTest {
     private static synchronized Path writeReport() {
         List<String> lines = new ArrayList<>(report);
         lines.add(0, "RESULT: " + failures + " failures, " + passes + " checks passed");
-        Path out = FabricLoader.getInstance().getGameDir().resolve("iie-smoke-report.txt");
+        Path out = LoaderPlatform.gameDir().resolve("iie-smoke-report.txt");
         try {
             Files.write(out, lines, StandardCharsets.UTF_8);
         } catch (IOException e) {

@@ -3,7 +3,7 @@ package infinityitemeditor.collection;
 import infinityitemeditor.InfinityItemEditor;
 import infinityitemeditor.config.Config;
 import infinityitemeditor.core.ItemData;
-import net.fabricmc.loader.api.FabricLoader;
+import infinityitemeditor.compat.LoaderPlatform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -36,7 +36,7 @@ public final class VoidItems {
     }
 
     private static Path file() {
-        return FabricLoader.getInstance().getConfigDir().resolve(InfinityItemEditor.MODID).resolve("void_items.snbt");
+        return LoaderPlatform.configDir().resolve(InfinityItemEditor.MODID).resolve("void_items.snbt");
     }
 
     private static void ensureLoaded() {

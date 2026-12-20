@@ -13,6 +13,10 @@ public class InfinityItemEditor implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        initClient();
+    }
+
+    public static void initClient() {
         Config.load();
         ModTabs.register();
         infinityitemeditor.render.ArmorStandRendering.register();

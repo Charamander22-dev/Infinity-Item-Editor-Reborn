@@ -1,0 +1,72 @@
+plugins {
+    id 'java-library'
+    id 'net.minecraftforge.gradle' version '7.0.42'
+}
+
+version = '2.2.4+26.3-forge'
+group = 'infinityitemeditor'
+
+base {
+    archivesName = 'infinityitemeditor'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+repositories {
+    maven { url = file('.gradle/mavenizer/repo') }
+    maven { url = 'https://libraries.minecraft.net/' }
+    maven { url = 'https://maven.minecraftforge.net/' }
+    mavenCentral()
+}
+
+dependencies {
+    implementation minecraft.dependency('net.minecraftforge:forge:26.3-66.1.13')
+}
+
+def sharedJavaDir = layout.buildDirectory.dir('generated/sharedJava')
+
+def syncSharedSources = tasks.register('syncSharedSources', Sync) {
+    from('../src/main/java') {
+        include '**/*.java'
+        exclude 'infinityitemeditor/InfinityItemEditor.java'
+        exclude 'infinityitemeditor/compat/LoaderPlatform.java'
+    }
+    from('../src/mc26_3/java') {
+        include '**/*.java'
+        exclude 'infinityitemeditor/compat/LoaderPlatform.java'
+    }
+    into sharedJavaDir
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir 'src/main/java'
+            srcDir sharedJavaDir
+        }
+        resources {
+            srcDir 'src/main/resources'
+            srcDir '../src/main/resources'
+            srcDir '../src/mc26_3/resources'
+            exclude 'fabric.mod.json'
+        }
+    }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn syncSharedSources
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+tasks.named('jar', Jar) {
+    manifest {
+        attributes(
+            'MixinConfigs': 'infinityitemeditor.mixins.json,infinityitemeditor.compat.mixins.json'
+        )
+    }
+}
+
+tasks.withType(ProcessResources).configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}

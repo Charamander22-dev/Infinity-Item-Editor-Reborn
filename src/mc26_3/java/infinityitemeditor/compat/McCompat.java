@@ -6,7 +6,6 @@ import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.MapCodec;
 import infinityitemeditor.mixin.compat.AbstractContainerScreenAccessor;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -128,12 +127,20 @@ public final class McCompat {
 
     /** Draws the overlay after the screen, each frame, until the screen closes. */
     public static void afterExtract(Screen screen, ScreenOverlay overlay) {
-        ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> overlay.draw(s, g, mouseX, mouseY));
+        LoaderPlatform.onScreenAfterRender(screen, overlay);
     }
 
     /** Adds "minecraft:condition" item model properties. */
+    @SuppressWarnings("unchecked")
     public static void registerConditionalProperties(Map<Identifier, MapCodec<? extends ConditionalItemModelProperty>> properties) {
-        properties.forEach(ConditionalItemModelProperties.ID_MAPPER::put);
+        try {
+            var field = ConditionalItemModelProperties.class.getDeclaredField("ID_MAPPER");
+            field.setAccessible(true);
+            var mapper = (net.minecraft.util.ExtraCodecs.LateBoundIdMapper<Identifier, MapCodec<? extends ConditionalItemModelProperty>>) field.get(null);
+            properties.forEach(mapper::put);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Failed to register conditional item model properties", e);
+        }
     }
 
     /** The slot under the mouse in a container screen, or null. */
@@ -143,8 +150,7 @@ public final class McCompat {
 
     /** Draws on the HUD, over the crosshair. */
     public static void addHud(Identifier id, HudDraw draw) {
-        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementAfter(
-                net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR, id, (g, delta) -> draw.draw(g));
+        LoaderPlatform.addHud(id, draw);
     }
 
     /** The bucket that holds the fluid. */

@@ -3,7 +3,7 @@ package infinityitemeditor.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import infinityitemeditor.InfinityItemEditor;
-import net.fabricmc.loader.api.FabricLoader;
+import infinityitemeditor.compat.LoaderPlatform;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -130,7 +130,7 @@ public class Config {
     }
 
     private static Path path() {
-        return FabricLoader.getInstance().getConfigDir().resolve(InfinityItemEditor.MODID + ".json");
+        return LoaderPlatform.configDir().resolve(InfinityItemEditor.MODID + ".json");
     }
 
     public static void load() {

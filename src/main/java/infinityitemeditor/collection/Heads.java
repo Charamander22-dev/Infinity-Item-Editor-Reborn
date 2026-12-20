@@ -7,7 +7,7 @@ import com.google.gson.JsonParser;
 import infinityitemeditor.InfinityItemEditor;
 import infinityitemeditor.config.Config;
 import infinityitemeditor.core.ItemData;
-import net.fabricmc.loader.api.FabricLoader;
+import infinityitemeditor.compat.LoaderPlatform;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -177,7 +177,7 @@ public final class Heads {
     }
 
     private static Path cacheDir() {
-        return FabricLoader.getInstance().getConfigDir().resolve(InfinityItemEditor.MODID).resolve("heads_v2");
+        return LoaderPlatform.configDir().resolve(InfinityItemEditor.MODID).resolve("heads_v2");
     }
 
     private static Path cacheFile(Category category) {

@@ -3,7 +3,7 @@ package infinityitemeditor.collection;
 import com.mojang.serialization.Dynamic;
 import infinityitemeditor.InfinityItemEditor;
 import infinityitemeditor.core.ItemData;
-import net.fabricmc.loader.api.FabricLoader;
+import infinityitemeditor.compat.LoaderPlatform;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -43,7 +43,7 @@ public final class LegacyCollections {
     }
 
     private static Path dir() {
-        return FabricLoader.getInstance().getGameDir().resolve(InfinityItemEditor.MODID + "-data").resolve("ItemCollections");
+        return LoaderPlatform.gameDir().resolve(InfinityItemEditor.MODID + "-data").resolve("ItemCollections");
     }
 
     /** The collections as shulker boxes. Read once, then cached; call {@link #reload()} to read again. */

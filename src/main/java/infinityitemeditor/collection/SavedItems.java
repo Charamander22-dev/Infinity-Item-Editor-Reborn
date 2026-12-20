@@ -2,7 +2,7 @@ package infinityitemeditor.collection;
 
 import infinityitemeditor.InfinityItemEditor;
 import infinityitemeditor.core.ItemData;
-import net.fabricmc.loader.api.FabricLoader;
+import infinityitemeditor.compat.LoaderPlatform;
 import net.minecraft.world.item.ItemStack;
 
 import java.io.IOException;
@@ -24,7 +24,7 @@ public final class SavedItems {
     }
 
     private static Path file() {
-        return FabricLoader.getInstance().getConfigDir().resolve(InfinityItemEditor.MODID).resolve("saved_items.snbt");
+        return LoaderPlatform.configDir().resolve(InfinityItemEditor.MODID).resolve("saved_items.snbt");
     }
 
     private static List<String> lines() {

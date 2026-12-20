@@ -3,9 +3,6 @@ package infinityitemeditor.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import infinityitemeditor.mixin.LivingEntityRendererAccessor;
-import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -32,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -48,8 +46,9 @@ public final class MobHeldItems {
     public record Hands(ItemStackRenderState right, ItemStackRenderState left) {
     }
 
-    public static final RenderStateDataKey<Hands> HANDS = RenderStateDataKey.create(() -> "infinityitemeditor:held_items");
-
+    private static final Map<LivingEntityRenderState, Hands> STATE_HANDS = Collections.synchronizedMap(new WeakHashMap<>());
+    /** Renderers we already inspected for held-item layers. */
+    private static final Set<LivingEntityRenderer<?, ?, ?>> CHECKED = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
     /** Renderers that got the layer: only their states are filled. */
     private static final Set<LivingEntityRenderer<?, ?, ?>> WITH_LAYER = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
     /** Where each model holds things, worked out once per model. */
@@ -58,40 +57,44 @@ public final class MobHeldItems {
     private MobHeldItems() {
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
     public static void register() {
-        LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
-            for (RenderLayer<?, ?> layer : ((LivingEntityRendererAccessor) renderer).infinityitemeditor$layers()) {
-                if (layer instanceof ItemInHandLayer || layer instanceof CrossedArmsItemLayer || layer instanceof FoxHeldItemLayer
-                        || layer instanceof PandaHoldsItemLayer || layer instanceof DolphinCarryingItemLayer) {
-                    return; // The game already draws what this mob holds.
-                }
+        // Layer registration happens lazily per LivingEntityRenderer in extract() so it works across Fabric, NeoForge, and Forge.
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void ensureLayer(LivingEntityRenderer<?, ?, ?> renderer) {
+        if (!CHECKED.add(renderer)) return;
+        List<RenderLayer<?, ?>> layers = (List<RenderLayer<?, ?>>) (List<?>) ((LivingEntityRendererAccessor) renderer).infinityitemeditor$layers();
+        for (RenderLayer<?, ?> layer : layers) {
+            if (layer instanceof ItemInHandLayer || layer instanceof CrossedArmsItemLayer || layer instanceof FoxHeldItemLayer
+                    || layer instanceof PandaHoldsItemLayer || layer instanceof DolphinCarryingItemLayer || layer instanceof Layer) {
+                return; // The game already draws what this mob holds.
             }
-            WITH_LAYER.add(renderer);
-            helper.register((RenderLayer) new Layer((RenderLayerParent) renderer));
-        });
+        }
+        WITH_LAYER.add(renderer);
+        layers.add(new Layer((RenderLayerParent) renderer));
     }
 
     /** Called after any mob's render state is extracted. */
     public static void extract(LivingEntityRenderer<?, ?, ?> renderer, LivingEntity entity, LivingEntityRenderState state) {
+        ensureLayer(renderer);
         if (!WITH_LAYER.contains(renderer)) return;
-        FabricRenderState data = (FabricRenderState) state;
         boolean rightMain = entity.getMainArm() == HumanoidArm.RIGHT;
         ItemStack right = rightMain ? entity.getMainHandItem() : entity.getOffhandItem();
         ItemStack left = rightMain ? entity.getOffhandItem() : entity.getMainHandItem();
         if (right.isEmpty() && left.isEmpty()) {
-            data.setData(HANDS, null);
+            STATE_HANDS.remove(state);
             return;
         }
         Anchors anchors = anchors(renderer.getModel());
-        Hands hands = data.getData(HANDS);
+        Hands hands = STATE_HANDS.get(state);
         if (hands == null) hands = new Hands(new ItemStackRenderState(), new ItemStackRenderState());
         var resolver = Minecraft.getInstance().getItemModelResolver();
         resolver.updateForLiving(hands.right(), right,
                 anchors.right().arm() ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.GROUND, entity);
         resolver.updateForLiving(hands.left(), left,
                 anchors.left().arm() ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.GROUND, entity);
-        data.setData(HANDS, hands);
+        STATE_HANDS.put(state, hands);
     }
 
     /**
@@ -228,7 +231,7 @@ public final class MobHeldItems {
 
         @Override
         public void submit(PoseStack pose, SubmitNodeCollector collector, int light, S state, float yRot, float xRot) {
-            Hands hands = ((FabricRenderState) state).getData(HANDS);
+            Hands hands = STATE_HANDS.get(state);
             if (hands == null || state.isInvisible) return;
             M model = getParentModel();
             Anchors anchors = anchors(model);
