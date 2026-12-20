@@ -5,6 +5,11 @@ import infinityitemeditor.config.Config;
 import infinityitemeditor.core.ItemData;
 import infinityitemeditor.compat.LoaderPlatform;
 import net.minecraft.client.Minecraft;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.world.entity.Entity;
@@ -21,16 +26,22 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Passively collects custom items seen in chat hover events (show_item) and on nearby entities'
  * equipment into a persistent searchable "Void" creative tab (newest first).
  */
 public final class VoidItems {
-    private static final int MAX_ENTRIES = 512;
     private static List<String> lines;
     private static Set<String> seen;
     private static int scanTick;
+    private static boolean importChecked;
+
+    /** The newest entries kept; older ones fall off. Set in the config (voidMaxEntries). */
+    private static int maxEntries() {
+        return Math.max(128, Config.get().voidMaxEntries);
+    }
 
     private VoidItems() {
     }
@@ -111,7 +122,7 @@ public final class VoidItems {
         }
         if (!seen.add(snbt)) return false;
         lines.addFirst(snbt);
-        while (lines.size() > MAX_ENTRIES) {
+        while (lines.size() > maxEntries()) {
             String removed = lines.removeLast();
             seen.remove(removed);
         }
@@ -147,6 +158,13 @@ public final class VoidItems {
     /** Periodically scans nearby loaded players, mobs, and armor stands for custom equipment. */
     public static void tick(Minecraft mc) {
         if (!Config.get().voidTabEnabled || mc.level == null || mc.player == null) return;
+        if (!importChecked) {
+            importChecked = true;
+            // Needs a world: items with enchantments and other data-driven parts only parse with its registries.
+            if (Config.get().voidImportRe && !Files.exists(importMarker())) {
+                importInfinityRe();
+            }
+        }
         if (++scanTick < 40) return;
         scanTick = 0;
         for (Entity entity : mc.level.entitiesForRendering()) {
@@ -157,6 +175,121 @@ public final class VoidItems {
                     record(equipped);
                 }
             }
+        }
+    }
+
+    // ------------------------------------------------------------ Infinity Item Editor Re import
+
+    private static Path importMarker() {
+        return LoaderPlatform.configDir().resolve(InfinityItemEditor.MODID).resolve("void_import_re.done");
+    }
+
+    /** Where Infinity Item Editor Re keeps its Void: .minecraft/infinity-data/void/&lt;namespace.item&gt;.nbt */
+    public static Path reVoidDir() {
+        return LoaderPlatform.gameDir().resolve("infinity-data").resolve("void");
+    }
+
+    /** Result of an import: items added, already known, and unreadable. */
+    public record ImportResult(int added, int duplicates, int failed, int files) {
+    }
+
+    /**
+     * Imports the Void of the Infinity Item Editor Re mod (compressed NBT, one file per item type,
+     * {@code {elements:[{stack:{id,count,components}, uuids:[...]}]}}). Items already in the Void are
+     * skipped, so this is safe to run again. Imported items go to the end, below newer finds.
+     * Run it inside a world, so that data-driven parts (enchantments, trims...) can be read.
+     */
+    public static synchronized ImportResult importInfinityRe() {
+        ensureLoaded();
+        int added = 0;
+        int duplicates = 0;
+        int failed = 0;
+        int fileCount = 0;
+        Path dir = reVoidDir();
+        if (Files.isDirectory(dir)) {
+            List<Path> files;
+            try (Stream<Path> stream = Files.list(dir)) {
+                files = stream.filter(f -> f.getFileName().toString().endsWith(".nbt")).sorted().toList();
+            } catch (IOException e) {
+                InfinityItemEditor.LOGGER.warn("Could not list the Infinity Item Editor Re void folder", e);
+                files = List.of();
+            }
+            for (Path file : files) {
+                CompoundTag root;
+                try {
+                    root = readNbt(file);
+                } catch (IOException | RuntimeException e) {
+                    InfinityItemEditor.LOGGER.warn("Could not read RE void file {}: {}", file.getFileName(), e.toString());
+                    failed++;
+                    continue;
+                }
+                fileCount++;
+                ListTag elements = root.getListOrEmpty("elements");
+                if (elements.isEmpty()) elements = root.getListOrEmpty("stacks");
+                for (Tag element : elements) {
+                    if (!(element instanceof CompoundTag elementTag)) continue;
+                    ItemStack stack = parseElement(elementTag);
+                    if (stack.isEmpty()) {
+                        failed++;
+                        continue;
+                    }
+                    String snbt;
+                    try {
+                        snbt = ItemData.toSnbt(stack.copyWithCount(1));
+                    } catch (RuntimeException e) {
+                        failed++;
+                        continue;
+                    }
+                    boolean isNew = seen.add(snbt);
+                    if (!isNew) {
+                        duplicates++;
+                        continue;
+                    }
+                    lines.add(snbt);
+                    added++;
+                }
+            }
+        }
+        while (lines.size() > maxEntries()) {
+            seen.remove(lines.removeLast());
+        }
+        if (added > 0) save();
+        try {
+            Files.createDirectories(importMarker().getParent());
+            Files.writeString(importMarker(), "Infinity Item Editor Re void imported\n", StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            InfinityItemEditor.LOGGER.warn("Could not write the Void import marker", e);
+        }
+        InfinityItemEditor.LOGGER.info("Imported RE void: {} added, {} already known, {} unreadable ({} files)",
+                added, duplicates, failed, fileCount);
+        return new ImportResult(added, duplicates, failed, fileCount);
+    }
+
+    private static CompoundTag readNbt(Path file) throws IOException {
+        try {
+            return NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+        } catch (IOException compressed) {
+            try {
+                return NbtIo.read(file);
+            } catch (IOException plain) {
+                compressed.addSuppressed(plain);
+                throw compressed;
+            }
+        }
+    }
+
+    /** An RE element is {stack:{id,count,components}, uuids:[...]}; very old ones hold the stack directly. */
+    private static ItemStack parseElement(CompoundTag element) {
+        try {
+            ItemStack stack = element.getCompound("stack")
+                    .flatMap(tag -> ItemData.fromTag(tag).result())
+                    .orElse(ItemStack.EMPTY);
+            if (stack.isEmpty()) {
+                stack = ItemData.fromTag(element).result().orElse(ItemStack.EMPTY);
+            }
+            return stack;
+        } catch (RuntimeException e) {
+            return ItemStack.EMPTY;
         }
     }
 

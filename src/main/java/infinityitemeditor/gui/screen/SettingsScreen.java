@@ -84,6 +84,8 @@ public class SettingsScreen extends ParentScreen {
             Row.flag("voidTabEnabled", "Void tab", "Auto-collects custom items seen in chat hovers and on nearby players/mobs."),
             Row.flag("voidTabHideHeads", "Void: hide player heads", "Skip player heads when recording into the Void tab."),
             Row.flag("voidAddNotification", "Void: toast notification", "Show an actionbar message when a new item enters the Void tab."),
+            Row.number("voidMaxEntries", "Void: items kept", "How many Void items are kept, newest first (older ones drop off).", 128, 20000, 256),
+            Row.flag("voidImportRe", "Void: import from Infinity Item Editor Re", "Once, in a world, copies .minecraft/infinity-data/void into the Void tab. The button below runs it again."),
             Row.flag("updateTabsEnabled", "Update Aquatic / Village & Pillage tabs", "The original mod's update tabs.")
     );
 
@@ -123,6 +125,22 @@ public class SettingsScreen extends ParentScreen {
             Config.save();
         });
         backButton(width / 2 - 50, height - 26, 100);
+        add(StyledButton.of(width / 2 + 56, height - 26, Math.min(150, width / 2 - 60), 20, Component.literal("Import RE Void"), this::importReVoid)
+                .tooltip(Component.literal("Copies the Void items of Infinity Item Editor Re (.minecraft/infinity-data/void) into the Void tab.")));
+    }
+
+    private void importReVoid() {
+        if (minecraft.level == null) {
+            showError("Join a world first: items with enchantments and other data-driven parts need its registries.");
+            return;
+        }
+        if (!java.nio.file.Files.isDirectory(infinityitemeditor.collection.VoidItems.reVoidDir())) {
+            showError("No Infinity Item Editor Re void found at " + infinityitemeditor.collection.VoidItems.reVoidDir());
+            return;
+        }
+        infinityitemeditor.collection.VoidItems.ImportResult r = infinityitemeditor.collection.VoidItems.importInfinityRe();
+        showOk(Component.literal("RE Void: " + r.added() + " added, " + r.duplicates() + " already there"
+                + (r.failed() > 0 ? ", " + r.failed() + " unreadable" : "") + " (reopen the creative inventory)"));
     }
 
     private static @Nullable Field field(Row row) {

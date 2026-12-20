@@ -47,6 +47,10 @@ public class Config {
     public boolean voidTabEnabled = true;
     public boolean voidTabHideHeads = false;
     public boolean voidAddNotification = false;
+    /** How many Void items are kept (newest first); older ones are dropped. */
+    public int voidMaxEntries = 4096;
+    /** Once, in a world, copies the Void of Infinity Item Editor Re (.minecraft/infinity-data/void) into this one. */
+    public boolean voidImportRe = true;
     /** The original's "Update Aquatic" and "Village & Pillage" item tabs. */
     public boolean updateTabsEnabled = true;
     /**
