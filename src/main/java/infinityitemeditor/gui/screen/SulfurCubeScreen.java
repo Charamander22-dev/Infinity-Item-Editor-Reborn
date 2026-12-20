@@ -414,6 +414,24 @@ public class SulfurCubeScreen extends ItemEditScreen {
 
             int idx = 0;
             addToggleCell(rx, ry, colW, toggleH, toggleStep, idx++, "Invisible Cube", hasInvisEffect(tag), this::setInvisEffect);
+            addToggleCell(rx, ry, colW, toggleH, toggleStep, idx++, "No Kids (No Split)", tag.contains("Size") && tag.getIntOr("Size", 1) == 0, on -> {
+                if (on) {
+                    if (isBucket()) ensureSpawnEgg("required for No Kids");
+                    CompoundTag t = entityData();
+                    int prevSize = t.getIntOr("Size", 1);
+                    t.putInt("Size", 0);
+                    writeEntityData(t);
+                    if (prevSize > 0 && Math.abs(getAttr(entityData(), "minecraft:scale", 1.0) - 1.0) < 1e-4) {
+                        setAttr("minecraft:scale", Math.min(16.0, prevSize + 1.0), 1.0);
+                    }
+                    showOk(Component.literal("No Kids ON: Size=0 (use Scale for giant cubes!)"));
+                } else {
+                    CompoundTag t = entityData();
+                    t.remove("Size");
+                    writeEntityData(t);
+                }
+                rebuildWidgets();
+            });
             addToggleCell(rx, ry, colW, toggleH, toggleStep, idx++, "Baby", tag.getIntOr("age", 0) < 0, on -> {
                 CompoundTag t = entityData();
                 if (on) t.putInt("age", -24000);
@@ -480,8 +498,8 @@ public class SulfurCubeScreen extends ItemEditScreen {
                     v -> setAttr("minecraft:movement_speed", v, 0.30)));
             ry += 22;
 
-            double scale = Math.clamp(getAttr(tag, "minecraft:scale", 1.0), 0.2, 6.0);
-            add(new NumberSlider(rx, ry, rw, 18, Component.literal("Scale"), 0.2, 6.0, scale, 1,
+            double scale = Math.clamp(getAttr(tag, "minecraft:scale", 1.0), 0.2, 16.0);
+            add(new NumberSlider(rx, ry, rw, 18, Component.literal("Scale (max 16)"), 0.2, 16.0, scale, 1,
                     v -> setAttr("minecraft:scale", v, 1.0)));
             ry += 22;
 
