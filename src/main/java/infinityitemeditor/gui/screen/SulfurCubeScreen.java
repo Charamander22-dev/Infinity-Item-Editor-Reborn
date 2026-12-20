@@ -377,14 +377,21 @@ public class SulfurCubeScreen extends ItemEditScreen {
         if (rightTab == 0) {
             // Sliders: Size, Fuse, Pickup Timer
             int sizeVal = Math.clamp(tag.getIntOr("Size", 1), 0, 32);
-            add(new NumberSlider(rx, ry, rw, 18, Component.literal("Size"), 0, 32, sizeVal, 1, v -> {
-                int n = (int) Math.round(v);
-                if (n != 1 && isBucket()) ensureSpawnEgg("required for Size");
-                CompoundTag t = entityData();
-                if (n == 1) t.remove("Size");
-                else t.putInt("Size", n);
-                writeEntityData(t);
-            }));
+            boolean noKids = tag.contains("Size") && tag.getIntOr("Size", 1) == 0;
+            if (noKids) {
+                double scaleVal = Math.clamp(getAttr(tag, "minecraft:scale", 1.0), 0.2, 16.0);
+                add(new NumberSlider(rx, ry, rw, 18, Component.literal("Scale (No Kids, max 16)"), 0.2, 16.0, scaleVal, 1,
+                        v -> setAttr("minecraft:scale", v, 1.0)));
+            } else {
+                add(new NumberSlider(rx, ry, rw, 18, Component.literal("Size"), 0, 32, sizeVal, 1, v -> {
+                    int n = (int) Math.round(v);
+                    if (n != 1 && isBucket()) ensureSpawnEgg("required for Size");
+                    CompoundTag t = entityData();
+                    if (n == 1) t.remove("Size");
+                    else t.putInt("Size", n);
+                    writeEntityData(t);
+                }));
+            }
             ry += 21;
 
             int halfW = (rw - 4) / 2;

@@ -30,6 +30,7 @@ public final class ClientEvents {
     private static KeyMapping editor;
     private static KeyMapping headCollection;
     private static KeyMapping barrierToggle;
+    private static KeyMapping invisibleToggle;
     private static KeyMapping offhandSwing;
     private static KeyMapping saveCollection;
     private static KeyMapping saveItem;
@@ -46,6 +47,7 @@ public final class ClientEvents {
         editor = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.editor", InputConstants.KEY_U, CATEGORY));
         headCollection = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.headcollection", InputConstants.KEY_V, CATEGORY));
         barrierToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.barriertoggle", InputConstants.KEY_B, CATEGORY));
+        invisibleToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.invisibletoggle", InputConstants.UNKNOWN.getValue(), CATEGORY));
         offhandSwing = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.offhandswing", InputConstants.UNKNOWN.getValue(), CATEGORY));
         // The original's debug key (H, only in debug builds): unbound here, set it in Controls.
         saveCollection = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.debug", InputConstants.UNKNOWN.getValue(), CATEGORY));
@@ -164,6 +166,8 @@ public final class ClientEvents {
             mc.gui.setScreen(new HeadCollectionScreen(screen));
         } else if (barrierToggle.matches(key)) {
             toggleBarriers(mc);
+        } else if (invisibleToggle.matches(key)) {
+            toggleInvisibleEntities(mc);
         } else if (offhandSwing.matches(key)) {
             mc.player.swing(InteractionHand.OFF_HAND, mc.player.getOffhandItem().getAttackAnimation(), true);
         } else if (saveItem.matches(key)) {
@@ -185,6 +189,13 @@ public final class ClientEvents {
                     at.x() + r, mc.level.getMaxSectionY(), at.z() + r);
         }
         mc.player.sendOverlayMessage(Component.translatable(config.barriersVisible ? "gui.barriers.shown" : "gui.barriers.hidden"));
+    }
+
+    public static void toggleInvisibleEntities(Minecraft mc) {
+        Config config = Config.get();
+        config.invisibleEntitiesVisible = !config.invisibleEntitiesVisible;
+        Config.save();
+        mc.player.sendOverlayMessage(Component.translatable(config.invisibleEntitiesVisible ? "gui.invisible.shown" : "gui.invisible.hidden"));
     }
 
     /** Pending block_state to attach after a server block-entity pick (e.g. a waterlogged chest). */
@@ -348,6 +359,9 @@ public final class ClientEvents {
         }
         while (barrierToggle.consumeClick()) {
             toggleBarriers(mc);
+        }
+        while (invisibleToggle.consumeClick()) {
+            toggleInvisibleEntities(mc);
         }
         while (offhandSwing.consumeClick()) {
             mc.player.swing(InteractionHand.OFF_HAND, mc.player.getOffhandItem().getAttackAnimation(), true);
