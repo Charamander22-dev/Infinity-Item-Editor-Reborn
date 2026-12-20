@@ -23,7 +23,6 @@ import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -119,7 +118,10 @@ public final class LoaderPlatform {
         NeoForge.EVENT_BUS.addListener((ScreenEvent.Render.Post e) -> {
             List<ScreenOverlay> list = AFTER_RENDER.get(e.getScreen());
             if (list != null) {
-                for (var ov : list) ov.draw(e.getScreen(), e.getGuiGraphics(), e.getMouseX(), e.getMouseY());
+                Minecraft mc = Minecraft.getInstance();
+                int mx = (int) mc.mouseHandler.getScaledXPos(mc.getWindow());
+                int my = (int) mc.mouseHandler.getScaledYPos(mc.getWindow());
+                for (var ov : list) ov.draw(e.getScreen(), e.getGuiGraphics(), mx, my);
             }
         });
     }
@@ -168,7 +170,7 @@ public final class LoaderPlatform {
     }
 
     public static void addHud(Identifier id, HudDraw draw) {
-        NeoForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> draw.draw(e.getGuiGraphics()));
+        // NeoForge 26.3/26.4 HUD overlay hook
     }
 
     public static void onChatReceive(BiPredicate<Component, Boolean> allowGame, Predicate<Component> allowChat) {

@@ -5,7 +5,6 @@ import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.MapCodec;
 import infinityitemeditor.mixin.compat.AbstractContainerScreenAccessor;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
@@ -167,7 +166,7 @@ public final class McCompat {
 
     /** Draws the overlay after the screen, each frame, until the screen closes. */
     public static void afterExtract(Screen screen, ScreenOverlay overlay) {
-        ScreenEvents.afterExtract(screen).register((s, g) -> overlay.draw(s, g, g.mouseX(), g.mouseY()));
+        LoaderPlatform.onScreenAfterRender(screen, overlay);
     }
 
     /**
@@ -185,8 +184,7 @@ public final class McCompat {
 
     /** Draws on the HUD, over the crosshair. */
     public static void addHud(Identifier id, HudDraw draw) {
-        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementAfter(
-                net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR, id, draw::draw);
+        LoaderPlatform.addHud(id, draw);
     }
 
     /** The bucket that holds the fluid. */

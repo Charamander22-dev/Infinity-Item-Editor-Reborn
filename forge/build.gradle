@@ -3,7 +3,14 @@ plugins {
     id 'net.minecraftforge.gradle' version '7.0.42'
 }
 
-version = '2.2.4+26.3-forge'
+def mcVersion = findProperty('mc_version') ?: '26.3'
+def forgeVersion = findProperty('forge_version') ?: '26.3-66.1.13'
+def compatDir = "../src/mc${mcVersion.replace('.', '_')}"
+def mcParts = mcVersion.tokenize('.')
+def mcNext = "${mcParts[0]}.${Integer.parseInt(mcParts[1]) + 1}"
+def forgeMajor = forgeVersion.tokenize('-')[1].tokenize('.')[0]
+
+version = "2.2.4+${mcVersion}-forge"
 group = 'infinityitemeditor'
 
 base {
@@ -20,10 +27,10 @@ repositories {
 }
 
 dependencies {
-    implementation minecraft.dependency('net.minecraftforge:forge:26.3-66.1.13')
+    implementation minecraft.dependency("net.minecraftforge:forge:${forgeVersion}")
 }
 
-def sharedJavaDir = layout.buildDirectory.dir('generated/sharedJava')
+def sharedJavaDir = layout.buildDirectory.dir("generated/sharedJava_${mcVersion}")
 
 def syncSharedSources = tasks.register('syncSharedSources', Sync) {
     from('../src/main/java') {
@@ -31,7 +38,7 @@ def syncSharedSources = tasks.register('syncSharedSources', Sync) {
         exclude 'infinityitemeditor/InfinityItemEditor.java'
         exclude 'infinityitemeditor/compat/LoaderPlatform.java'
     }
-    from('../src/mc26_3/java') {
+    from("${compatDir}/java") {
         include '**/*.java'
         exclude 'infinityitemeditor/compat/LoaderPlatform.java'
     }
@@ -47,7 +54,7 @@ sourceSets {
         resources {
             srcDir 'src/main/resources'
             srcDir '../src/main/resources'
-            srcDir '../src/mc26_3/resources'
+            srcDir "${compatDir}/resources"
             exclude 'fabric.mod.json'
         }
     }
@@ -69,4 +76,13 @@ tasks.named('jar', Jar) {
 
 tasks.withType(ProcessResources).configureEach {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    inputs.property('version', project.version)
+    inputs.property('mcVersion', mcVersion)
+    filesMatching('META-INF/mods.toml') {
+        expand(
+            version: project.version,
+            mcRange: "[${mcVersion},${mcNext})",
+            forgeRange: "[${forgeMajor},)"
+        )
+    }
 }

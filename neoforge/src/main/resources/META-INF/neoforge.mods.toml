@@ -4,10 +4,10 @@ license="MIT"
 
 [[mods]]
 modId="infinityitemeditor"
-version="2.2.4+26.3-neoforge"
+version="${version}"
 displayName="Infinity Item Editor Reborn"
 authors="xAstroBoy"
-description='''Client-side Creative Item, Armor Stand, Sulfur Cube, and Mannequin Editor for Minecraft 26.3.'''
+description='''Client-side Creative Item, Armor Stand, Sulfur Cube, and Mannequin Editor.'''
 
 [[mixins]]
 config="infinityitemeditor.mixins.json"
@@ -18,13 +18,13 @@ config="infinityitemeditor.compat.mixins.json"
 [[dependencies.infinityitemeditor]]
 modId="neoforge"
 type="required"
-versionRange="[26.3,)"
+versionRange="${nfRange}"
 ordering="NONE"
 side="CLIENT"
 
 [[dependencies.infinityitemeditor]]
 modId="minecraft"
 type="required"
-versionRange="[26.3,26.4)"
+versionRange="${mcRange}"
 ordering="NONE"
 side="CLIENT"

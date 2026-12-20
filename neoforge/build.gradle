@@ -3,7 +3,13 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.151'
 }
 
-version = '2.2.4+26.3-neoforge'
+def mcVersion = findProperty('mc_version') ?: '26.3'
+def nfVersion = findProperty('neoforge_version') ?: '26.3.0.119'
+def compatDir = "../src/mc${mcVersion.replace('.', '_')}"
+def mcParts = mcVersion.tokenize('.')
+def mcNext = "${mcParts[0]}.${Integer.parseInt(mcParts[1]) + 1}"
+
+version = "2.2.4+${mcVersion}-neoforge"
 group = 'infinityitemeditor'
 
 base {
@@ -13,10 +19,10 @@ base {
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 neoForge {
-    version = '26.3.0.119'
+    version = nfVersion
 }
 
-def sharedJavaDir = layout.buildDirectory.dir('generated/sharedJava')
+def sharedJavaDir = layout.buildDirectory.dir("generated/sharedJava_${mcVersion}")
 
 def syncSharedSources = tasks.register('syncSharedSources', Sync) {
     from('../src/main/java') {
@@ -24,7 +30,7 @@ def syncSharedSources = tasks.register('syncSharedSources', Sync) {
         exclude 'infinityitemeditor/InfinityItemEditor.java'
         exclude 'infinityitemeditor/compat/LoaderPlatform.java'
     }
-    from('../src/mc26_3/java') {
+    from("${compatDir}/java") {
         include '**/*.java'
         exclude 'infinityitemeditor/compat/LoaderPlatform.java'
     }
@@ -40,7 +46,7 @@ sourceSets {
         resources {
             srcDir 'src/main/resources'
             srcDir '../src/main/resources'
-            srcDir '../src/mc26_3/resources'
+            srcDir "${compatDir}/resources"
             exclude 'fabric.mod.json'
         }
     }
@@ -54,4 +60,13 @@ tasks.named('compileJava', JavaCompile) {
 
 tasks.withType(ProcessResources).configureEach {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    inputs.property('version', project.version)
+    inputs.property('mcVersion', mcVersion)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(
+            version: project.version,
+            mcRange: "[${mcVersion},${mcNext})",
+            nfRange: "[${mcVersion},)"
+        )
+    }
 }
