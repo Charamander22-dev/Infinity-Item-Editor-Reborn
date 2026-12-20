@@ -20,8 +20,10 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -108,9 +110,59 @@ public class SulfurCubeScreen extends ItemEditScreen {
         if (isBucket()) {
             setComponent(DataComponents.BUCKET_ENTITY_DATA, tag.isEmpty() ? null : CustomData.of(tag));
         } else {
+            syncInvisNameplate(tag);
             apply(ItemData.withEntityData(stack(), ItemData.entityType(stack(), EntityTypes.SULFUR_CUBE), tag));
         }
         updatePreview();
+    }
+
+    /**
+     * Vanilla hides nameplates on invisible living entities (LivingEntityRenderer.shouldShowName checks !isInvisibleTo),
+     * whereas ArmorStandRenderer.shouldShowName only checks isCustomNameVisible().
+     * When a Sulfur Cube has both Invisibility and CustomNameVisible, attach a Marker invisible ArmorStand passenger
+     * carrying its CustomName so the nameplate stays visible to all players.
+     */
+    private void syncInvisNameplate(CompoundTag tag) {
+        ListTag passengers = tag.get("Passengers") instanceof ListTag l ? l.copy() : new ListTag();
+        passengers.removeIf(el -> {
+            if (!(el instanceof CompoundTag c)) return false;
+            if (c.get("Tags") instanceof ListTag tags) {
+                for (int i = 0; i < tags.size(); i++) {
+                    if ("iie_invis_nameplate".equals(tags.getStringOr(i, ""))) return true;
+                }
+            }
+            return false;
+        });
+
+        boolean wantPlate = hasInvisEffect(tag) && tag.getBooleanOr("CustomNameVisible", false);
+        if (wantPlate) {
+            Tag nameTag = tag.get("CustomName");
+            if (nameTag == null) {
+                Component itemName = stack().get(DataComponents.CUSTOM_NAME);
+                if (itemName != null) {
+                    nameTag = ComponentSerialization.CODEC.encodeStart(ItemData.ops(), itemName).result().orElse(null);
+                }
+            }
+            if (nameTag != null) {
+                CompoundTag plate = new CompoundTag();
+                plate.putString("id", "minecraft:armor_stand");
+                plate.putBoolean("Marker", true);
+                plate.putBoolean("Invisible", true);
+                plate.putBoolean("Invulnerable", true);
+                plate.putBoolean("NoGravity", true);
+                plate.putBoolean("Silent", true);
+                plate.putBoolean("Small", true);
+                plate.putBoolean("CustomNameVisible", true);
+                plate.put("CustomName", nameTag.copy());
+                ListTag tags = new ListTag();
+                tags.add(StringTag.valueOf("iie_invis_nameplate"));
+                plate.put("Tags", tags);
+                passengers.add(plate);
+            }
+        }
+
+        if (passengers.isEmpty()) tag.remove("Passengers");
+        else tag.put("Passengers", passengers);
     }
 
     private ItemStack containedItem() {

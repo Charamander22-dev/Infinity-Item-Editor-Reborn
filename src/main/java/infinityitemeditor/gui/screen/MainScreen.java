@@ -387,6 +387,7 @@ public class MainScreen extends ItemEditScreen {
                 list.add(new Entry("gui.maxstack", component(DataComponents.MAX_STACK_SIZE)));
                 list.add(new Entry("gui.lock", component(DataComponents.LOCK)));
                 list.add(new Entry("gui.sulfurcube", () -> new SulfurCubeScreen(this, session)));
+                list.add(new Entry("gui.mannequin", () -> new MannequinScreen(this, session)));
                 list.add(new Entry("gui.projectiles", component(DataComponents.CHARGED_PROJECTILES),
                         s -> s.has(DataComponents.CHARGED_PROJECTILES) || s.is(net.minecraft.world.item.Items.CROSSBOW)));
                 list.add(new Entry("gui.bees", component(DataComponents.BEES),
