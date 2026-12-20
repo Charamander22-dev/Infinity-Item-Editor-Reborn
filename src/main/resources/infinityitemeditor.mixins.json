@@ -15,6 +15,7 @@
 		"BarrierBlockMixin",
 		"ChatFormattingMixin",
 		"CreativeModeInventoryScreenMixin",
+		"EntityInvisibleMixin",
 		"EntityMoveMixin",
 		"ItemContainerContentsMixin",
 		"ItemStackMixin",

@@ -43,6 +43,7 @@ public class SettingsScreen extends ParentScreen {
             Row.flag("dedupeChat", "Hide repeated chat messages", "A message identical to the one before it is not shown again."),
             Row.section("World"),
             Row.flag("barriersVisible", "Show barriers, light blocks, structure voids", "Draws the invisible blocks as solid blocks. Also on the barrier key (B)."),
+            Row.flag("invisibleEntitiesVisible", "Show invisible players & entities", "Renders invisible players, armor stands, item frames, and mobs as fully visible."),
             Row.flag("containerPeekEnabled", "Container peek", "Shows a looked-at container's items under the crosshair (needs op)."),
             Row.flag("playerNameplatesEnabled", "Player nameplates", "Extra nameplates from infinityitemeditor-data/players."),
             Row.flag("playerCapesEnabled", "Player capes", "Capes from infinityitemeditor-data/players."),
