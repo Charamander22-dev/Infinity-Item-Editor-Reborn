@@ -41,6 +41,12 @@ public class Config {
     public boolean hiddenItemsTabEnabled = true;
     public boolean presetsTabEnabled = true;
     public boolean armorTrimsTabEnabled = true;
+    public boolean bannersTabEnabled = true;
+    public boolean fireworksTabEnabled = true;
+    /** Passively collects custom items seen in chat hovers & nearby entities into a Void tab. */
+    public boolean voidTabEnabled = true;
+    public boolean voidTabHideHeads = false;
+    public boolean voidAddNotification = false;
     /** The original's "Update Aquatic" and "Village & Pillage" item tabs. */
     public boolean updateTabsEnabled = true;
     /**

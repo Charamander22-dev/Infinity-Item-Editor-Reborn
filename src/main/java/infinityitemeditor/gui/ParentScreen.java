@@ -82,6 +82,7 @@ public abstract class ParentScreen extends CompatScreen {
     @Override
     protected void extractScreen(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         StyleManager.get().update();
+        StyleManager.get().backdrop(g, width, height);
         extractContentBehind(g, mouseX, mouseY, partialTick);
         extractWidgets(g, mouseX, mouseY, partialTick);
         g.centeredText(font, title, width / 2, 6, StyleManager.get().accentColor());

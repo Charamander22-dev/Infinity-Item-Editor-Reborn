@@ -5,7 +5,7 @@ import infinityitemeditor.config.Config;
 import java.util.List;
 
 public final class StyleManager {
-    private static final List<Style> STYLES = List.of(new StyleVanilla(), new StyleSpectrum());
+    private static final List<Style> STYLES = List.of(new StyleVanilla(), new StyleSpectrum(), new StyleModern());
 
     private StyleManager() {
     }

@@ -1096,6 +1096,101 @@ final class TabContents {
         }
     }
 
+    // ---------------------------------------------------------------- banners & fireworks
+
+    static void banners(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
+        // Ominous (Illager Raid Captain) banner
+        out.accept(name(preset(params, "white_banner", "{\"minecraft:banner_patterns\":["
+                + "{pattern:\"minecraft:rhombus\",color:\"cyan\"},"
+                + "{pattern:\"minecraft:stripe_bottom\",color:\"light_gray\"},"
+                + "{pattern:\"minecraft:stripe_center\",color:\"gray\"},"
+                + "{pattern:\"minecraft:border\",color:\"light_gray\"},"
+                + "{pattern:\"minecraft:stripe_middle\",color:\"black\"},"
+                + "{pattern:\"minecraft:half_horizontal\",color:\"light_gray\"},"
+                + "{pattern:\"minecraft:circle\",color:\"light_gray\"},"
+                + "{pattern:\"minecraft:border\",color:\"black\"}]}"), "&6Ominous Banner"));
+
+        // Every registered banner pattern on a contrasting banner and shield
+        params.holders().lookup(Registries.BANNER_PATTERN).ifPresent(patterns -> {
+            List<Holder.Reference<net.minecraft.world.level.block.entity.BannerPattern>> list = new ArrayList<>();
+            patterns.listElements().forEach(list::add);
+            list.sort((a, b) -> ItemData.holderId(a).compareTo(ItemData.holderId(b)));
+            for (var pat : list) {
+                String patId = ItemData.holderId(pat);
+                String label = pretty(patId.substring(patId.indexOf(':') + 1));
+                ItemStack banner = itemOf("black_banner");
+                if (!banner.isEmpty()) {
+                    banner.set(DataComponents.BANNER_PATTERNS, new net.minecraft.world.level.block.entity.BannerPatternLayers(
+                            List.of(new net.minecraft.world.level.block.entity.BannerPatternLayers.Layer(pat, net.minecraft.world.item.DyeColor.YELLOW))));
+                    banner.set(DataComponents.ITEM_NAME, Component.literal(label + " Banner"));
+                    out.accept(banner);
+                }
+
+                ItemStack shield = new ItemStack(Items.SHIELD);
+                shield.set(DataComponents.BASE_COLOR, net.minecraft.world.item.DyeColor.BLACK);
+                shield.set(DataComponents.BANNER_PATTERNS, new net.minecraft.world.level.block.entity.BannerPatternLayers(
+                        List.of(new net.minecraft.world.level.block.entity.BannerPatternLayers.Layer(pat, net.minecraft.world.item.DyeColor.YELLOW))));
+                shield.set(DataComponents.ITEM_NAME, Component.literal(label + " Shield"));
+                out.accept(shield);
+            }
+        });
+
+        // All 16 solid colored shields
+        for (var color : net.minecraft.world.item.DyeColor.values()) {
+            ItemStack shield = new ItemStack(Items.SHIELD);
+            shield.set(DataComponents.BASE_COLOR, color);
+            shield.set(DataComponents.ITEM_NAME, Component.literal(pretty(color.getSerializedName()) + " Shield"));
+            out.accept(shield);
+        }
+    }
+
+    static void fireworks(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
+        int[][] palettes = {
+                {0xFF0000, 0xFF8800, 0xFFFF00},
+                {0x00FF00, 0x00FFFF, 0x0055FF},
+                {0xFF00FF, 0xAA00FF, 0xFFFFFF},
+                {0xFF2222, 0x22FF22, 0x2288FF, 0xFFFF22, 0xFF22FF},
+        };
+        String[] paletteNames = {"Solar", "Ocean", "Neon", "Rainbow"};
+        for (var shape : net.minecraft.world.item.component.FireworkExplosion.Shape.values()) {
+            String shapeName = pretty(shape.getSerializedName());
+            for (int p = 0; p < palettes.length; p++) {
+                it.unimi.dsi.fastutil.ints.IntList colors = new it.unimi.dsi.fastutil.ints.IntArrayList(palettes[p]);
+                it.unimi.dsi.fastutil.ints.IntList fade = new it.unimi.dsi.fastutil.ints.IntArrayList(new int[]{0xFFFFFF});
+                var exp = new net.minecraft.world.item.component.FireworkExplosion(shape, colors, fade, true, true);
+                ItemStack star = new ItemStack(Items.FIREWORK_STAR);
+                star.set(DataComponents.FIREWORK_EXPLOSION, exp);
+                star.set(DataComponents.ITEM_NAME, Component.literal(paletteNames[p] + " " + shapeName + " Star"));
+                out.accept(star);
+
+                ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
+                rocket.set(DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(2, List.of(exp)));
+                rocket.set(DataComponents.ITEM_NAME, Component.literal(paletteNames[p] + " " + shapeName + " Firework"));
+                out.accept(rocket);
+            }
+        }
+        // Grand Finale: 5 layered explosions
+        List<net.minecraft.world.item.component.FireworkExplosion> finale = new ArrayList<>();
+        for (var shape : net.minecraft.world.item.component.FireworkExplosion.Shape.values()) {
+            finale.add(new net.minecraft.world.item.component.FireworkExplosion(shape,
+                    new it.unimi.dsi.fastutil.ints.IntArrayList(palettes[3]),
+                    new it.unimi.dsi.fastutil.ints.IntArrayList(new int[]{0xFFFFFF, 0xFFAA00}), true, true));
+        }
+        ItemStack grand = new ItemStack(Items.FIREWORK_ROCKET);
+        grand.set(DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(3, finale));
+        out.accept(name(grand, "&dGrand Finale Firework"));
+    }
+
+    private static final String[] MHF_HEADS = {
+            "MHF_Alex", "MHF_Blaze", "MHF_CaveSpider", "MHF_Chicken", "MHF_Cow", "MHF_Creeper",
+            "MHF_Enderman", "MHF_Ghast", "MHF_Golem", "MHF_Herobrine", "MHF_LavaSlime", "MHF_MushroomCow",
+            "MHF_Ocelot", "MHF_Pig", "MHF_PigZombie", "MHF_Sheep", "MHF_Skeleton", "MHF_Slime",
+            "MHF_Spider", "MHF_Squid", "MHF_Steve", "MHF_Villager", "MHF_WSkeleton", "MHF_Zombie",
+            "MHF_Cactus", "MHF_Cake", "MHF_Chest", "MHF_CoconutB", "MHF_CoconutG", "MHF_Melon",
+            "MHF_OakLog", "MHF_Present1", "MHF_Present2", "MHF_Pumpkin", "MHF_TNT", "MHF_TNT2",
+            "MHF_ArrowUp", "MHF_ArrowDown", "MHF_ArrowLeft", "MHF_ArrowRight", "MHF_Exclamation", "MHF_Question"
+    };
+
     // ---------------------------------------------------------------- presets
 
     static void presets(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
@@ -1143,6 +1238,9 @@ final class TabContents {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             out.accept(infinityitemeditor.collection.Heads.playerHead(mc.player.getGameProfile().name()));
+        }
+        for (String mhf : MHF_HEADS) {
+            out.accept(infinityitemeditor.collection.Heads.playerHead(mhf));
         }
     }
 

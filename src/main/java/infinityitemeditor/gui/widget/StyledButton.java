@@ -16,6 +16,8 @@ import java.util.function.Consumer;
 public class StyledButton extends CompatButton {
     protected Consumer<InputWithModifiers> action;
     protected boolean selected;
+    private float hoverAmount;
+    private long lastFrameMs;
 
     public StyledButton(int x, int y, int w, int h, Component text, Consumer<InputWithModifiers> action) {
         super(x, y, w, h, text);
@@ -62,7 +64,12 @@ public class StyledButton extends CompatButton {
     protected void extractButton(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         Style style = StyleManager.get();
         boolean hovered = highlighted();
-        style.button(g, getX(), getY(), getWidth(), getHeight(), hovered, active, selected);
+        long now = net.minecraft.util.Util.getMillis();
+        float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
+        lastFrameMs = now;
+        float target = hovered && active ? 1f : 0f;
+        hoverAmount += (target - hoverAmount) * Math.min(1f, dt * 14f);
+        style.button(g, getX(), getY(), getWidth(), getHeight(), hovered, active, selected, hoverAmount);
         extractLabel(g, style, hovered);
     }
 

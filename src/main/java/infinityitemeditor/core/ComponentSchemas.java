@@ -242,6 +242,16 @@ public final class ComponentSchemas {
                         f("head", "Head", "", false, 0.085, 0, 2), f("chest", "Chest", "", false, 0.085, 0, 2),
                         f("legs", "Legs", "", false, 0.085, 0, 2), f("feet", "Feet", "", false, 0.085, 0, 2),
                         f("body", "Body", "", false, 0.085, 0, 2))),
+                obj("Offers", "Villager trades", "Custom trades on a Villager or Wandering Trader spawn egg.", false, schema(
+                        list("Recipes", "Trades", "List of trade offers.", true, schema(
+                                obj("buy", "Buy item 1", "First item the player pays.", true, itemStack()),
+                                obj("buyB", "Buy item 2", "Optional second item the player pays.", false, itemStack()),
+                                obj("sell", "Sell item", "Item the villager gives.", true, itemStack()),
+                                i("maxUses", "Max uses", "Trades before restock.", false, 999, 1, 999999),
+                                i("uses", "Uses", "Times already traded.", false, 0, 0, 999999),
+                                i("xp", "Villager XP", "XP gained per trade.", false, 1, 0, 1000),
+                                f("priceMultiplier", "Price multiplier", "Demand/reputation multiplier.", false, 0.0, 0, 10),
+                                b("rewardExp", "Drops XP orbs", "Whether trading drops XP.", false, true))))),
                 t("Team", "Team", "Scoreboard team it joins.", false, ""));
     }
 

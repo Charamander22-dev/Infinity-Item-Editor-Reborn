@@ -82,11 +82,16 @@ public final class ClientEvents {
 
         // The original's chat handler: a message identical to the previous one is not shown again.
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
-            if (!overlay) infinityitemeditor.core.CursedItemLog.message(message);
+            if (!overlay) {
+                infinityitemeditor.core.CursedItemLog.message(message);
+                infinityitemeditor.collection.VoidItems.scanChat(message);
+            }
             return overlay || allowChat(message);
         });
-        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) ->
-                allowChat(message));
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) -> {
+            infinityitemeditor.collection.VoidItems.scanChat(message);
+            return allowChat(message);
+        });
 
         ClientTooltipComponentCallback.EVENT.register(data ->
                 data instanceof ContainerPreview preview ? new ClientContainerPreview(preview) : null);
@@ -124,8 +129,37 @@ public final class ClientEvents {
         // Typing in a text box (such as the creative search) must not open anything.
         if (screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox) return;
         if (screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen creative && creative.isInputCaptured()) return;
+        if (key.hasControlDown() && key.key() == InputConstants.KEY_C) {
+            var slot = infinityitemeditor.compat.McCompat.hoveredSlot(screen);
+            if (slot != null && slot.hasItem()) {
+                ItemActions.copyGiveCommand(slot.getItem());
+            }
+            return;
+        }
+        if (key.hasControlDown() && key.key() == InputConstants.KEY_V) {
+            String clip = mc.keyboardHandler.getClipboard();
+            var parsed = ItemActions.parseClipboardItem(clip);
+            if (parsed.isPresent() && ItemActions.canEdit()) {
+                var slot = infinityitemeditor.compat.McCompat.hoveredSlot(screen);
+                boolean ok;
+                if (slot != null && slot.container == mc.player.getInventory()) {
+                    ok = ItemActions.setInventorySlot(slot.getContainerSlot(), parsed.get());
+                } else {
+                    ok = ItemActions.give(parsed.get());
+                }
+                if (ok) {
+                    mc.player.sendOverlayMessage(Component.translatable("gui.clipboard.pasted", parsed.get().getHoverName()));
+                }
+            }
+            return;
+        }
         if (editor.matches(key)) {
-            mc.gui.setScreen(MainScreen.forHand(screen));
+            var slot = infinityitemeditor.compat.McCompat.hoveredSlot(screen);
+            if (slot != null && slot.container == mc.player.getInventory() && slot.hasItem()) {
+                mc.gui.setScreen(new MainScreen(screen, infinityitemeditor.gui.EditSession.forSlot(slot.getContainerSlot(), slot.getItem())));
+            } else {
+                mc.gui.setScreen(MainScreen.forHand(screen));
+            }
         } else if (headCollection.matches(key)) {
             mc.gui.setScreen(new HeadCollectionScreen(screen));
         } else if (barrierToggle.matches(key)) {
@@ -153,16 +187,42 @@ public final class ClientEvents {
         mc.player.sendOverlayMessage(Component.translatable(config.barriersVisible ? "gui.barriers.shown" : "gui.barriers.hidden"));
     }
 
-    /** Vanilla's Ctrl + pick block: the server sends the block (or entity) item with all its data. */
+    /** Pending block_state to attach after a server block-entity pick (e.g. a waterlogged chest). */
+    private static net.minecraft.world.item.component.BlockItemStateProperties pendingPickState;
+    private static net.minecraft.world.item.Item pendingPickItem;
+    private static int pendingPickTicks;
+
+    /** Vanilla's Ctrl + pick block, plus block state properties (snowy, waterlogged, lit, double...). */
     private static void pickWithData(Minecraft mc) {
-        if (mc.gameMode == null || mc.hitResult == null) return;
+        if (mc.gameMode == null || mc.hitResult == null || mc.level == null) return;
         if (!mc.player.hasInfiniteMaterials()) {
             mc.player.sendOverlayMessage(Component.translatable("gui.pickdata.creative"));
             return;
         }
         switch (mc.hitResult) {
-            case net.minecraft.world.phys.BlockHitResult block when block.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ->
-                    mc.gameMode.handlePickItemFromBlock(block.getBlockPos(), true);
+            case net.minecraft.world.phys.BlockHitResult block when block.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK -> {
+                net.minecraft.core.BlockPos pos = block.getBlockPos();
+                net.minecraft.world.level.block.state.BlockState state = mc.level.getBlockState(pos);
+                java.util.Map<String, String> props = nonDefaultBlockState(state);
+                if (!props.isEmpty() && !state.hasBlockEntity()) {
+                    ItemStack picked = state.getCloneItemStack(mc.level, pos, true);
+                    if (!picked.isEmpty()) {
+                        picked.set(DataComponents.BLOCK_STATE, new net.minecraft.world.item.component.BlockItemStateProperties(props));
+                        if (ItemActions.saveToHand(picked)) {
+                            mc.player.sendOverlayMessage(Component.literal("Picked ")
+                                    .append(picked.getHoverName())
+                                    .append(Component.literal(" (" + formatProps(props) + ")").withStyle(net.minecraft.ChatFormatting.GRAY)));
+                            return;
+                        }
+                    }
+                }
+                if (!props.isEmpty() && state.hasBlockEntity()) {
+                    pendingPickState = new net.minecraft.world.item.component.BlockItemStateProperties(props);
+                    pendingPickItem = state.getBlock().asItem();
+                    pendingPickTicks = 20;
+                }
+                mc.gameMode.handlePickItemFromBlock(pos, true);
+            }
             case net.minecraft.world.phys.EntityHitResult entity -> {
                 // Vanilla copies data only for player-like entities: a mob gives a plain egg. With
                 // op the server is asked for the mob's data, and the egg is built from it.
@@ -173,6 +233,33 @@ public final class ClientEvents {
             default -> {
             }
         }
+    }
+
+    private static java.util.Map<String, String> nonDefaultBlockState(net.minecraft.world.level.block.state.BlockState state) {
+        net.minecraft.world.level.block.state.BlockState def = state.getBlock().defaultBlockState();
+        java.util.Map<String, String> diff = new java.util.LinkedHashMap<>();
+        for (var p : state.getBlock().getStateDefinition().getProperties()) {
+            putIfDifferent(diff, def, state, p);
+        }
+        return diff;
+    }
+
+    private static <T extends Comparable<T>> void putIfDifferent(
+            java.util.Map<String, String> out,
+            net.minecraft.world.level.block.state.BlockState def,
+            net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.block.state.properties.Property<T> p) {
+        T val = state.getValue(p);
+        if (!val.equals(def.getValue(p))) out.put(p.getName(), p.getName(val));
+    }
+
+    private static String formatProps(java.util.Map<String, String> props) {
+        StringBuilder sb = new StringBuilder();
+        for (var e : props.entrySet()) {
+            if (!sb.isEmpty()) sb.append(", ");
+            sb.append(e.getKey()).append(": ").append(e.getValue());
+        }
+        return sb.toString();
     }
 
     private static void tick(Minecraft mc) {
@@ -189,11 +276,31 @@ public final class ClientEvents {
             return;
         }
         infinityitemeditor.core.PotionHitLog.tick(mc);
+        infinityitemeditor.collection.VoidItems.tick(mc);
+        if (pendingPickState != null && pendingPickTicks-- > 0) {
+            ItemStack held = mc.player.getMainHandItem();
+            if (!held.isEmpty() && held.is(pendingPickItem) && !held.has(DataComponents.BLOCK_STATE)) {
+                ItemStack withState = held.copy();
+                withState.set(DataComponents.BLOCK_STATE, pendingPickState);
+                ItemActions.saveToHand(withState);
+                pendingPickState = null;
+                pendingPickItem = null;
+            }
+        } else if (pendingPickTicks <= 0) {
+            pendingPickState = null;
+            pendingPickItem = null;
+        }
         while (settings.consumeClick()) {
             if (mc.gui.screen() == null) mc.gui.setScreen(new infinityitemeditor.gui.screen.SettingsScreen(null));
         }
         while (copyInventory.consumeClick()) {
-            if (mc.gui.screen() == null) infinityitemeditor.core.InventoryCopy.copy(mc);
+            if (mc.gui.screen() == null) {
+                if (mc.player.isShiftKeyDown()) {
+                    ItemActions.copyEntityGear(mc);
+                } else {
+                    infinityitemeditor.core.InventoryCopy.copy(mc);
+                }
+            }
         }
         while (revealObfuscated.consumeClick()) {
             if (mc.gui.screen() != null) continue;

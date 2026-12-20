@@ -28,6 +28,15 @@ public interface Style {
 
     void button(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hovered, boolean active, boolean selected);
 
+    /** Animated button draw with smooth hover progress (0 to 1). */
+    default void button(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hovered, boolean active, boolean selected, float hoverAmount) {
+        button(g, x, y, w, h, hovered, active, selected);
+    }
+
+    /** Optional full-screen backdrop drawn behind editor widgets. */
+    default void backdrop(GuiGraphicsExtractor g, int width, int height) {
+    }
+
     int buttonTextColor(boolean hovered, boolean active, boolean selected);
 
     /** A panel behind a group of widgets. */

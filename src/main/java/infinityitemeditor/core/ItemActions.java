@@ -127,4 +127,73 @@ public final class ItemActions {
         }
         InfinityItemEditor.LOGGER.debug("Copied give command ({} chars)", command.length());
     }
+
+    /**
+     * Parses a clipboard string as either raw item SNBT ({id:...,components:...}) or a
+     * /give <target> <item>[components] [count] command (also accepting bare <item>[components]).
+     */
+    public static java.util.Optional<ItemStack> parseClipboardItem(String raw) {
+        if (raw == null) return java.util.Optional.empty();
+        String s = raw.trim();
+        if (s.isEmpty()) return java.util.Optional.empty();
+        if (s.startsWith("{")) {
+            return ItemData.fromSnbt(s).result().filter(st -> !st.isEmpty());
+        }
+        // Strip leading /give <target> or /minecraft:give <target>
+        String body = s.startsWith("/") ? s.substring(1).trim() : s;
+        if (body.startsWith("minecraft:give ")) body = body.substring("minecraft:give ".length()).trim();
+        else if (body.startsWith("give ")) body = body.substring("give ".length()).trim();
+        else if (!body.contains(":") && !body.contains("[")) return java.util.Optional.empty();
+        // Skip target selector/player name if we stripped a give command
+        if (!s.equals(body)) {
+            int sp = body.indexOf(' ');
+            if (sp < 0) return java.util.Optional.empty();
+            body = body.substring(sp + 1).trim();
+        }
+        try {
+            com.mojang.brigadier.StringReader reader = new com.mojang.brigadier.StringReader(body);
+            var parsed = new net.minecraft.commands.arguments.item.ItemParser(ItemData.registries()).parse(reader);
+            int count = 1;
+            reader.skipWhitespace();
+            if (reader.canRead()) {
+                try {
+                    count = Math.max(1, Math.min(99, reader.readInt()));
+                } catch (Exception ignored) {
+                    // ignore trailing text
+                }
+            }
+            ItemStack stack = new ItemStack(parsed.item(), count, parsed.components());
+            return stack.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(stack);
+        } catch (Exception e) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    /** Copies the looked-at living entity's armor and held items directly onto the player's own slots. */
+    public static boolean copyEntityGear(Minecraft mc) {
+        if (mc.player == null || !canEdit()) return false;
+        if (!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit)
+                || !(hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity target)) {
+            mc.player.sendOverlayMessage(Component.translatable("gui.copygear.none"));
+            return false;
+        }
+        int copied = 0;
+        net.minecraft.world.entity.EquipmentSlot[] armor = {
+                net.minecraft.world.entity.EquipmentSlot.FEET,
+                net.minecraft.world.entity.EquipmentSlot.LEGS,
+                net.minecraft.world.entity.EquipmentSlot.CHEST,
+                net.minecraft.world.entity.EquipmentSlot.HEAD
+        };
+        for (int i = 0; i < armor.length; i++) {
+            ItemStack item = target.getItemBySlot(armor[i]);
+            if (!item.isEmpty() && setInventorySlot(36 + i, item)) copied++;
+        }
+        ItemStack main = target.getMainHandItem();
+        if (!main.isEmpty() && saveToHand(main)) copied++;
+        ItemStack off = target.getOffhandItem();
+        if (!off.isEmpty() && setInventorySlot(40, off)) copied++;
+        mc.player.sendOverlayMessage(Component.translatable(copied > 0 ? "gui.copygear.done" : "gui.copygear.empty",
+                target.getDisplayName(), copied));
+        return copied > 0;
+    }
 }

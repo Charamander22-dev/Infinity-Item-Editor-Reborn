@@ -78,6 +78,11 @@ public class SettingsScreen extends ParentScreen {
             Row.flag("hiddenItemsTabEnabled", "Hidden Items tab", "Items survival never gives."),
             Row.flag("presetsTabEnabled", "Presets tab", "Ready-made items."),
             Row.flag("armorTrimsTabEnabled", "Armor Trims tab", "Every trim on every armor."),
+            Row.flag("bannersTabEnabled", "Banners tab", "Ominous banner, every banner pattern on banners & shields, and colored shields."),
+            Row.flag("fireworksTabEnabled", "Fireworks tab", "Preset firework stars, rockets, and grand finale bursts."),
+            Row.flag("voidTabEnabled", "Void tab", "Auto-collects custom items seen in chat hovers and on nearby players/mobs."),
+            Row.flag("voidTabHideHeads", "Void: hide player heads", "Skip player heads when recording into the Void tab."),
+            Row.flag("voidAddNotification", "Void: toast notification", "Show an actionbar message when a new item enters the Void tab."),
             Row.flag("updateTabsEnabled", "Update Aquatic / Village & Pillage tabs", "The original mod's update tabs.")
     );
 

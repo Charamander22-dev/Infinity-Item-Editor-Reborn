@@ -73,6 +73,14 @@ public class MainScreen extends ItemEditScreen {
         int rightX = width - colW - 6;
         int cx = width / 2;
 
+        // One-click UI theme switch (Vanilla / Spectrum / Modern) in the top bar.
+        add(StyledButton.of(width - 96, 2, 90, 15,
+                Component.literal("UI: ").append(StyleManager.get().name()), () -> {
+                    StyleManager.next();
+                    showOk(Component.translatable("gui.main.stylechanged", StyleManager.get().name()));
+                    rebuildWidgets();
+                }));
+
         // Tabs
         int tabW = (colW - 4) / 3;
         for (int i = 0; i < 3; i++) {
@@ -259,6 +267,7 @@ public class MainScreen extends ItemEditScreen {
                 list.add(new Entry("gui.nbt", () -> new NbtTreeScreen(this, session)));
                 list.add(new Entry("gui.nbtwindows", () -> new NbtWindowsScreen(this, session)));
                 list.add(new Entry("gui.rawnbt", () -> new RawNbtScreen(this, session)));
+                list.add(new Entry("gui.jsoneditor", () -> new JsonEditorScreen(this, session)));
                 list.add(new Entry("gui.iteminspector", () -> new ItemInspectorScreen(this, session)));
                 list.add(new Entry("gui.customdata", component(DataComponents.CUSTOM_DATA)));
             }
@@ -377,14 +386,16 @@ public class MainScreen extends ItemEditScreen {
                 list.add(new Entry("gui.weapon", component(DataComponents.WEAPON), has(DataComponents.WEAPON)));
                 list.add(new Entry("gui.maxstack", component(DataComponents.MAX_STACK_SIZE)));
                 list.add(new Entry("gui.lock", component(DataComponents.LOCK)));
-                list.add(new Entry("gui.sulfurcube", component(DataComponents.SULFUR_CUBE_CONTENT),
-                        s -> s.has(DataComponents.SULFUR_CUBE_CONTENT) || is(net.minecraft.world.item.Items.SULFUR_CUBE_BUCKET, net.minecraft.world.item.Items.SULFUR_CUBE_SPAWN_EGG).test(s)));
+                list.add(new Entry("gui.sulfurcube", () -> new SulfurCubeScreen(this, session)));
                 list.add(new Entry("gui.projectiles", component(DataComponents.CHARGED_PROJECTILES),
                         s -> s.has(DataComponents.CHARGED_PROJECTILES) || s.is(net.minecraft.world.item.Items.CROSSBOW)));
                 list.add(new Entry("gui.bees", component(DataComponents.BEES),
                         s -> s.has(DataComponents.BEES) || is(net.minecraft.world.item.Items.BEEHIVE, net.minecraft.world.item.Items.BEE_NEST).test(s)));
                 list.add(new Entry("gui.lodestone", component(DataComponents.LODESTONE_TRACKER),
                         s -> s.has(DataComponents.LODESTONE_TRACKER) || s.is(net.minecraft.world.item.Items.COMPASS)));
+                list.add(new Entry("gui.commandblock", () -> new CommandBlockScreen(this, session),
+                        is(net.minecraft.world.item.Items.COMMAND_BLOCK, net.minecraft.world.item.Items.CHAIN_COMMAND_BLOCK,
+                                net.minecraft.world.item.Items.REPEATING_COMMAND_BLOCK, net.minecraft.world.item.Items.COMMAND_BLOCK_MINECART)));
             }
         }
         return list;

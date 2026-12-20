@@ -34,6 +34,12 @@ public final class EditSession {
         return new EditSession(held, ItemActions::saveToHand, false);
     }
 
+    /** Edits the item in a specific player inventory slot (0-8 hotbar, 9-35 main, 36-39 armor, 40 offhand). */
+    public static EditSession forSlot(int inventorySlot, ItemStack stack) {
+        return new EditSession(stack.isEmpty() ? new ItemStack(Items.STONE) : stack,
+                s -> ItemActions.setInventorySlot(inventorySlot, s), false);
+    }
+
     /** Edits a stack that lives inside another item (a container slot, armor stand equipment...). */
     public static EditSession nested(ItemStack stack, Consumer<ItemStack> saver) {
         return new EditSession(stack.isEmpty() ? new ItemStack(Items.STONE) : stack, saver, true);

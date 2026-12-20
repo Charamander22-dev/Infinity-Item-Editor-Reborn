@@ -30,7 +30,7 @@ public final class ModTabs {
     private static final List<CreativeModeTab> DYNAMIC = new ArrayList<>();
     /** Tabs with their own search bar whose items also show in the vanilla search tab. */
     private static final java.util.Set<String> IN_VANILLA_SEARCH = java.util.Set.of(
-            "hidden", "block_states", "unobtainable", "mob_variants", "sulfur_cubes", "saved");
+            "hidden", "block_states", "unobtainable", "mob_variants", "sulfur_cubes", "banners", "fireworks", "void", "saved");
 
     private ModTabs() {
     }
@@ -42,6 +42,17 @@ public final class ModTabs {
         }
         if (config.armorTrimsTabEnabled) {
             register("armor_trims", "itemGroup.infinityitemeditor.trims", () -> new ItemStack(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE), false, TabContents::trims);
+        }
+        if (config.bannersTabEnabled) {
+            register("banners", "itemGroup.infinityitemeditor.banners",
+                    () -> new ItemStack(infinityitemeditor.core.ItemData.itemById("minecraft:cyan_banner").orElse(Items.SHIELD)), true, TabContents::banners);
+        }
+        if (config.fireworksTabEnabled) {
+            register("fireworks", "itemGroup.infinityitemeditor.fireworks", () -> new ItemStack(Items.FIREWORK_ROCKET), true, TabContents::fireworks);
+        }
+        if (config.voidTabEnabled) {
+            register("void", "itemGroup.infinityitemeditor.void", () -> new ItemStack(Items.ENDER_EYE), true,
+                    (params, out) -> infinityitemeditor.collection.VoidItems.items().forEach(out::accept));
         }
         if (config.updateTabsEnabled) {
             register("aquatic", "itemGroup.aquatic", () -> new ItemStack(Items.TRIDENT), false, TabContents::aquatic);
