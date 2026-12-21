@@ -14,9 +14,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.Holder;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -28,6 +31,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
 
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The mob a spawn egg (or any item with entity_data) spawns: its type, name, behaviour flags,
@@ -39,9 +43,11 @@ public class EntityScreen extends ItemEditScreen {
             "CustomNameVisible", "LeftHanded", "CanPickUpLoot", "HasVisualFire", "IsBaby", "Tame"};
 
     private EditBox nameField;
+    private EditBox ownerField;
     private int mobButtonX = -1, mobButtonY;
     private EntityType<?> shownType;
     private int paletteX = -1, paletteY;
+    private int ownerLabelX = -1, ownerLabelY;
 
     public EntityScreen(Screen parent, EditSession session) {
         super(Component.translatable("gui.entity"), parent, session);
@@ -181,7 +187,11 @@ public class EntityScreen extends ItemEditScreen {
             write(new CompoundTag());
             rebuildWidgets();
         }));
-        y += 26;
+        add(StyledButton.of(x + third + 4, y, third, 20, Component.literal("Summon Here"), this::summonHere))
+                .tooltip(Component.literal("Run /summon " + ItemData.entityTypeId(type()) + " ~ ~ ~ with this entity's NBT"));
+        add(StyledButton.of(x + 2 * third + 8, y, third, 20, Component.literal("Copy /summon"), this::copySummon))
+                .tooltip(Component.literal("Copy /summon command to clipboard"));
+        y += 25;
 
         // Glow Color: the 16 colors, like the name's. A glowing mob takes the color of its team.
         paletteX = x + font.width(Component.translatable("gui.entity.glowpalette")) + 6;
@@ -191,7 +201,111 @@ public class EntityScreen extends ItemEditScreen {
             // Refreshes the Glowing toggle above.
             rebuildWidgets();
         }));
+        y += 16;
+
+        // Owner UUID binder (pets, projectiles, vex, etc.)
+        ownerLabelX = x;
+        ownerLabelY = y + 4;
+        int ownerLblW = font.width("Owner:") + 6;
+        int setBtnW = 32;
+        int meBtnW = 28;
+        int clrBtnW = 18;
+        int boxW = Math.max(60, w - ownerLblW - setBtnW - meBtnW - clrBtnW - 9);
+        ownerField = add(new EditBox(font, x + ownerLblW, y, boxW, 16, Component.literal("Owner")));
+        ownerField.setMaxLength(64);
+        ownerField.setHint(Component.literal("Player name or UUID...").withStyle(ChatFormatting.DARK_GRAY));
+        ownerField.setValue(currentOwnerDisplay(tag));
+        int bx = x + ownerLblW + boxW + 3;
+        add(StyledButton.of(bx, y - 1, setBtnW, 18, Component.literal("Set"), this::applyOwnerFromInput))
+                .tooltip(Component.literal("Bind Owner UUID (online player name or UUID)"));
+        add(StyledButton.of(bx + setBtnW + 3, y - 1, meBtnW, 18, Component.literal("Me"), this::bindOwnerToSelf))
+                .tooltip(Component.literal("Bind Owner to your own UUID"));
+        add(StyledButton.of(bx + setBtnW + meBtnW + 6, y - 1, clrBtnW, 18, Component.literal("x"), () -> {
+            CompoundTag t = data();
+            t.remove("Owner");
+            write(t);
+            if (ownerField != null) ownerField.setValue("");
+            showOk(Component.literal("Cleared Owner"));
+        })).tooltip(Component.literal("Remove Owner tag"));
         addFooter();
+    }
+
+    private String buildSummonCommand() {
+        CompoundTag tag = data();
+        String id = ItemData.entityTypeId(type());
+        return tag.isEmpty() ? ("/summon " + id + " ~ ~ ~") : ("/summon " + id + " ~ ~ ~ " + tag);
+    }
+
+    private void summonHere() {
+        if (minecraft == null || minecraft.getConnection() == null) {
+            showError("Not connected to a world");
+            return;
+        }
+        String cmd = buildSummonCommand();
+        minecraft.getConnection().sendCommand(cmd.startsWith("/") ? cmd.substring(1) : cmd);
+        showOk(Component.literal("Summoned " + type().getDescription().getString()));
+    }
+
+    private void copySummon() {
+        if (minecraft == null) return;
+        minecraft.keyboardHandler.setClipboard(buildSummonCommand());
+        showOk(Component.literal("Copied /summon command!"));
+    }
+
+    private String currentOwnerDisplay(CompoundTag tag) {
+        if (!(tag.get("Owner") instanceof IntArrayTag arr) || arr.getAsIntArray().length != 4) return "";
+        UUID uuid = UUIDUtil.uuidFromIntArray(arr.getAsIntArray());
+        if (minecraft != null && minecraft.getConnection() != null) {
+            PlayerInfo info = minecraft.getConnection().getPlayerInfo(uuid);
+            if (info != null && info.getProfile() != null && info.getProfile().name() != null) {
+                return info.getProfile().name();
+            }
+        }
+        return uuid.toString();
+    }
+
+    private void bindOwnerToSelf() {
+        if (minecraft == null || minecraft.player == null) return;
+        setOwnerUuid(minecraft.player.getUUID(), minecraft.player.getGameProfile().name());
+    }
+
+    private void applyOwnerFromInput() {
+        if (ownerField == null) return;
+        String input = ownerField.getValue().trim();
+        if (input.isEmpty()) {
+            CompoundTag t = data();
+            t.remove("Owner");
+            write(t);
+            showOk(Component.literal("Cleared Owner"));
+            return;
+        }
+        // Try parsing as a UUID directly first
+        try {
+            UUID parsed = UUID.fromString(input);
+            setOwnerUuid(parsed, input);
+            return;
+        } catch (IllegalArgumentException ignored) {
+        }
+        // Try matching an online player by username (case-insensitive)
+        if (minecraft != null && minecraft.getConnection() != null) {
+            for (PlayerInfo info : minecraft.getConnection().getOnlinePlayers()) {
+                if (info.getProfile() != null && input.equalsIgnoreCase(info.getProfile().name())) {
+                    setOwnerUuid(info.getProfile().id(), info.getProfile().name());
+                    return;
+                }
+            }
+        }
+        // Fallback: standard offline-mode UUID for that username
+        UUID offline = UUIDUtil.createOfflinePlayerUUID(input);
+        setOwnerUuid(offline, input + " (offline UUID)");
+    }
+
+    private void setOwnerUuid(UUID uuid, String label) {
+        CompoundTag t = data();
+        t.putIntArray("Owner", UUIDUtil.uuidToIntArray(uuid));
+        write(t);
+        if (ownerField != null) ownerField.setValue(label);
+        showOk(Component.literal("Owner set to " + label));
     }
 
     /** Turns the item into the spawn egg of the chosen mob, keeping its data. */
@@ -226,6 +340,9 @@ public class EntityScreen extends ItemEditScreen {
         if (paletteX >= 0) {
             g.text(font, Component.translatable("gui.entity.glowpalette"), paletteX - font.width(Component.translatable("gui.entity.glowpalette")) - 6,
                     paletteY + 1, style.mutedColor());
+        }
+        if (ownerLabelX >= 0) {
+            g.text(font, Component.literal("Owner:"), ownerLabelX, ownerLabelY, style.mutedColor());
         }
         if (nameField != null) g.text(font, Component.translatable("gui.entity.name"), nameField.getX(), nameField.getY() - 9, style.mutedColor());
         if (!(stack().getItem() instanceof SpawnEggItem)) {
