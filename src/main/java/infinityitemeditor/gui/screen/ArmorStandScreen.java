@@ -183,8 +183,8 @@ public class ArmorStandScreen extends ItemEditScreen {
         for (int i = 0; i < FLAGS.length; i++) {
             String flag = FLAGS[i];
             int col = i % 2, row = i / 2;
-            if (ty + row * 20 + 18 > height - 40) break;
-            add(new StyledToggle(x + col * (tw + 4), ty + row * 20, tw, 18, Component.translatable("gui.armorstandeditorproperties." + flag.toLowerCase()),
+            if (ty + row * 15 + 14 > height - 50) break;
+            add(new StyledToggle(x + col * (tw + 4), ty + row * 15, tw, 14, Component.translatable("gui.armorstandeditorproperties." + flag.toLowerCase()),
                     tag.getBooleanOr(flag, false), v -> {
                 CompoundTag t = data();
                 if (v) t.putBoolean(flag, true);
@@ -194,7 +194,7 @@ public class ArmorStandScreen extends ItemEditScreen {
             }));
         }
 
-        int glowY = Math.min(height - 36, ty + ((FLAGS.length + 1) / 2) * 20 + 2);
+        int glowY = Math.min(height - 36, ty + ((FLAGS.length + 1) / 2) * 15 + 12);
         add(GlowPalette.forTag(x, glowY, this::data, t -> {
             writeData(t);
             rebuildWidgets();

@@ -323,7 +323,7 @@ public class ComponentFormScreen extends ItemEditScreen {
         top = 58;
         boolean glow = type == net.minecraft.core.component.DataComponents.ENTITY_DATA
                 || type == net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA;
-        bottom = height - (glow ? 70 : 56);
+        bottom = height - (glow ? 80 : 56);
         rows.clear();
         placed.clear();
         String rootLabel = entry != null ? entry.name() : ItemData.componentId(type).getPath();

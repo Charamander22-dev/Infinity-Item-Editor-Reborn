@@ -469,8 +469,8 @@ public class SulfurCubeScreen extends ItemEditScreen {
             ry += 22;
 
             int colW = (rw - 4) / 2;
-            int toggleH = 14;
-            int toggleStep = 15;
+            int toggleH = 13;
+            int toggleStep = 14;
 
             int idx = 0;
             addToggleCell(rx, ry, colW, toggleH, toggleStep, idx++, "Invisible Cube", hasInvisEffect(tag), this::setInvisEffect);
@@ -520,7 +520,7 @@ public class SulfurCubeScreen extends ItemEditScreen {
                     writeEntityData(t);
                 });
             }
-            ry += ((idx + 1) / 2) * toggleStep + 2;
+            ry += ((idx + 1) / 2) * toggleStep + 12; // room for the palette's label
             add(GlowPalette.forTag(rx, ry, this::entityData, t -> {
                 // A bucket has no team: the color needs the spawn egg.
                 if (isBucket()) ensureSpawnEgg("required for Glow Color");
