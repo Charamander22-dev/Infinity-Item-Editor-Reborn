@@ -1,0 +1,79 @@
+name: Build & Release (All Modloaders)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build Fabric 26.3
+        run: ./gradlew build --no-daemon --console=plain
+
+      - name: Build Fabric 26.4
+        run: |
+          MOD_VER=$(grep -E '^version=' gradle.properties | cut -d= -f2 | cut -d+ -f1)
+          ./gradlew build \
+            -Pminecraft_version=26.4 \
+            -Pminecraft_dep=~26.4 \
+            -Pfabric_api_version=0.169.4+26.4 \
+            -Pversion="${MOD_VER}+26.4-fabric" \
+            --no-daemon --console=plain
+
+      - name: Build NeoForge 26.3
+        working-directory: neoforge
+        run: ../gradlew build --no-daemon --console=plain
+
+      - name: Build NeoForge 26.4
+        working-directory: neoforge
+        run: ../gradlew build -Pmc_version=26.4 -Pneoforge_version=26.4.0.34-beta --no-daemon --console=plain
+
+      - name: Build Forge 26.3
+        working-directory: forge
+        run: ../gradlew build --no-daemon --console=plain
+
+      - name: Build Forge 26.4
+        working-directory: forge
+        run: ../gradlew build -Pmc_version=26.4 -Pforge_version=26.4-67.0.8 --no-daemon --console=plain
+
+      - name: Collect Jars
+        run: |
+          mkdir -p dist
+          find build/libs neoforge/build/libs forge/build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' -exec cp {} dist/ \;
+          ls -lh dist/
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: infinity-item-editor-jars
+          path: dist/*.jar
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.jar
+          generate_release_notes: true
