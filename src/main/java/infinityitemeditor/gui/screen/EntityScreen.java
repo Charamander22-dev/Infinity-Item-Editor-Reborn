@@ -46,7 +46,6 @@ public class EntityScreen extends ItemEditScreen {
     private EditBox ownerField;
     private int mobButtonX = -1, mobButtonY;
     private EntityType<?> shownType;
-    private int paletteX = -1, paletteY;
     private int ownerLabelX = -1, ownerLabelY;
 
     public EntityScreen(Screen parent, EditSession session) {
@@ -151,7 +150,7 @@ public class EntityScreen extends ItemEditScreen {
         CompoundTag tag = data();
         for (int i = 0; i < FLAGS.length; i++) {
             String flag = FLAGS[i];
-            add(new StyledToggle(x + (i % cols) * (cw + 4), y + (i / cols) * 15, cw, 14, Component.literal(flag), tag.getBooleanOr(flag, false), v -> {
+            add(new StyledToggle(x + (i % cols) * (cw + 4), y + (i / cols) * 14, cw, 13, Component.literal(flag), tag.getBooleanOr(flag, false), v -> {
                 CompoundTag t = data();
                 if (v) t.putBoolean(flag, true);
                 else t.remove(flag);
@@ -163,12 +162,11 @@ public class EntityScreen extends ItemEditScreen {
                 write(t);
             }));
         }
-        y += ((FLAGS.length + cols - 1) / cols) * 15 + 1;
+        y += ((FLAGS.length + cols - 1) / cols) * 14 + 1;
 
         // Glow Color, right under the Glowing toggle. A glowing mob takes the color of its team.
-        paletteX = x + font.width(Component.translatable("gui.entity.glowpalette")) + 6;
-        paletteY = y;
-        add(new GlowPalette(paletteX, paletteY, () -> GlowPalette.teamOf(stack()), team -> {
+        y += 10; // the palette's label
+        add(new GlowPalette(x, y, () -> GlowPalette.teamOf(stack()), team -> {
             apply(GlowPalette.withTeam(stack(), team));
             // Refreshes the Glowing toggle above.
             rebuildWidgets();
@@ -186,7 +184,7 @@ public class EntityScreen extends ItemEditScreen {
                 v -> setAttribute(MAX_HEALTH, v)));
         add(new NumberSlider(x + 2 * third + 8, y, third, 20, Component.translatable("gui.entity.scale"), 0.0625, 16, attribute(SCALE, 1), 2,
                 v -> setAttribute(SCALE, v)));
-        y += 24;
+        y += 22;
 
         add(StyledButton.of(x, y, third, 20, Component.translatable("gui.entity.effects"), () -> open(EffectScreen.forEntity(this, session))));
         add(StyledButton.of(x + third + 4, y, third, 20, Component.translatable(type() == EntityTypes.ARMOR_STAND ? "gui.armorstandequipment" : "gui.equipment"), () -> open(new ArmorStandEquipScreen(this, session))));
@@ -201,7 +199,7 @@ public class EntityScreen extends ItemEditScreen {
                 .tooltip(Component.literal("Run /summon " + ItemData.entityTypeId(type()) + " ~ ~ ~ with this entity's NBT"));
         add(StyledButton.of(x + 2 * third + 8, y, third, 20, Component.literal("Copy /summon"), this::copySummon))
                 .tooltip(Component.literal("Copy /summon command to clipboard"));
-        y += 25;
+        y += 22;
 
         // Owner UUID binder (pets, projectiles, vex, etc.)
         ownerLabelX = x;
@@ -336,10 +334,6 @@ public class EntityScreen extends ItemEditScreen {
         if (mobButtonX >= 0) {
             g.text(font, Component.translatable("gui.entity.type"), mobButtonX, mobButtonY - 10, style.mutedColor());
             g.item(MobPickerScreen.icon(type()), mobButtonX + 3, mobButtonY + 1);
-        }
-        if (paletteX >= 0) {
-            g.text(font, Component.translatable("gui.entity.glowpalette"), paletteX - font.width(Component.translatable("gui.entity.glowpalette")) - 6,
-                    paletteY + 1, style.mutedColor());
         }
         if (ownerLabelX >= 0) {
             g.text(font, Component.literal("Owner:"), ownerLabelX, ownerLabelY, style.mutedColor());

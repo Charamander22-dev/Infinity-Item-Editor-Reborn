@@ -90,6 +90,7 @@ public class GlowPalette extends CompatWidget {
     protected void extractWidget(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         var font = GuiUtil.font();
         String team = currentTeam.get();
+        g.text(font, Component.translatable("gui.entity.glowpalette"), getX(), getY() - 10, StyleManager.get().mutedColor());
         for (int i = 0; i < COLORS.length; i++) {
             int x = getX() + i * CELL;
             TextColor color = TextColor.fromLegacyFormat(COLORS[i]);

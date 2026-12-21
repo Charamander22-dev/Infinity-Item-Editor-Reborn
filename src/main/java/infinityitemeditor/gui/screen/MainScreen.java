@@ -41,7 +41,6 @@ public class MainScreen extends ItemEditScreen {
     private static final String[] RIGHT_TABS = {"gui.main.display", "gui.main.data", "gui.main.other"};
 
     private EditBox nameField;
-    private int glowPaletteX = -1, glowPaletteY;
     private EditBox idField;
     private String idText;
     private boolean focusIdAfterInit;
@@ -113,7 +112,6 @@ public class MainScreen extends ItemEditScreen {
         int fieldW = Math.min(200, width - 2 * colW - 30);
         int fx = cx - fieldW / 2;
         int y = 66;
-        glowPaletteX = -1;
 
         nameField = add(new EditBox(font, fx, y, fieldW - 22, 18, Component.translatable("gui.main.name")));
         add(StyledButton.of(fx + fieldW - 20, y - 1, 20, 20, Component.literal("✕"), () -> {
@@ -180,9 +178,7 @@ public class MainScreen extends ItemEditScreen {
 
         // A spawn egg: the Glow Color strip, as on the Spawn Egg screen (when there is room above the footer).
         if (s.getItem() instanceof net.minecraft.world.item.SpawnEggItem && y + 24 + 10 + 12 <= height - 28) {
-            glowPaletteX = cx - GlowPalette.width() / 2;
-            glowPaletteY = y + 34;
-            add(new GlowPalette(glowPaletteX, glowPaletteY, () -> GlowPalette.teamOf(stack()), team -> {
+            add(new GlowPalette(cx - GlowPalette.width() / 2, y + 34, () -> GlowPalette.teamOf(stack()), team -> {
                 apply(GlowPalette.withTeam(stack(), team));
             }));
         }
@@ -525,9 +521,6 @@ public class MainScreen extends ItemEditScreen {
         super.extractContentAbove(g, mouseX, mouseY, partialTick);
         if (idField != null) {
             g.text(font, Component.translatable("gui.main.id"), idField.getX(), idField.getY() - 9, StyleManager.get().mutedColor());
-        }
-        if (glowPaletteX >= 0) {
-            g.text(font, Component.translatable("gui.entity.glowpalette"), glowPaletteX, glowPaletteY - 10, StyleManager.get().mutedColor());
         }
         if (nameField != null) {
             g.text(font, Component.translatable("gui.main.name"), nameField.getX(), nameField.getY() - 9, StyleManager.get().mutedColor());

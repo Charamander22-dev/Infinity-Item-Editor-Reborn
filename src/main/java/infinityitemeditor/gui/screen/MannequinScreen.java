@@ -554,56 +554,56 @@ public class MannequinScreen extends ItemEditScreen {
             // 2-Column Flag Toggles
             int colW = (rw - 4) / 2;
             int idx = 0;
-            addToggleCell(rx, ry, colW, 15, 16, idx++, "Immovable", tag.getBooleanOr("immovable", false), on -> {
+            addToggleCell(rx, ry, colW, 14, 15, idx++, "Immovable", tag.getBooleanOr("immovable", false), on -> {
                 CompoundTag t = entityData();
                 if (on) t.putBoolean("immovable", true);
                 else t.remove("immovable");
                 writeEntityData(t);
             });
-            addToggleCell(rx, ry, colW, 15, 16, idx++, "Hide Description", tag.getBooleanOr("hide_description", false), on -> {
+            addToggleCell(rx, ry, colW, 14, 15, idx++, "Hide Description", tag.getBooleanOr("hide_description", false), on -> {
                 CompoundTag t = entityData();
                 if (on) t.putBoolean("hide_description", true);
                 else t.remove("hide_description");
                 writeEntityData(t);
             });
-            addToggleCell(rx, ry, colW, 15, 16, idx++, "Name Visible", tag.getBooleanOr("CustomNameVisible", false), on -> {
+            addToggleCell(rx, ry, colW, 14, 15, idx++, "Name Visible", tag.getBooleanOr("CustomNameVisible", false), on -> {
                 CompoundTag t = entityData();
                 if (on) t.putBoolean("CustomNameVisible", true);
                 else t.remove("CustomNameVisible");
                 writeEntityData(t);
             });
-            addToggleCell(rx, ry, colW, 15, 16, idx++, "Immortal (Res 127)", hasResistance(tag), this::setResistance);
-            addToggleCell(rx, ry, colW, 15, 16, idx++, "Invulnerable", tag.getBooleanOr("Invulnerable", false), on -> {
+            addToggleCell(rx, ry, colW, 14, 15, idx++, "Immortal (Res 127)", hasResistance(tag), this::setResistance);
+            addToggleCell(rx, ry, colW, 14, 15, idx++, "Invulnerable", tag.getBooleanOr("Invulnerable", false), on -> {
                 CompoundTag t = entityData();
                 if (on) t.putBoolean("Invulnerable", true);
                 else t.remove("Invulnerable");
                 writeEntityData(t);
             });
-            addToggleCell(rx, ry, colW, 15, 16, idx++, "No Gravity", tag.getBooleanOr("NoGravity", false), on -> {
+            addToggleCell(rx, ry, colW, 14, 15, idx++, "No Gravity", tag.getBooleanOr("NoGravity", false), on -> {
                 CompoundTag t = entityData();
                 if (on) t.putBoolean("NoGravity", true);
                 else t.remove("NoGravity");
                 writeEntityData(t);
             });
-            addToggleCell(rx, ry, colW, 15, 16, idx++, "Glowing", tag.getBooleanOr("Glowing", false), on -> {
+            addToggleCell(rx, ry, colW, 14, 15, idx++, "Glowing", tag.getBooleanOr("Glowing", false), on -> {
                 CompoundTag t = entityData();
                 if (on) t.putBoolean("Glowing", true);
                 else t.remove("Glowing");
                 writeEntityData(t);
             });
-            addToggleCell(rx, ry, colW, 15, 16, idx++, "Silent", tag.getBooleanOr("Silent", false), on -> {
+            addToggleCell(rx, ry, colW, 14, 15, idx++, "Silent", tag.getBooleanOr("Silent", false), on -> {
                 CompoundTag t = entityData();
                 if (on) t.putBoolean("Silent", true);
                 else t.remove("Silent");
                 writeEntityData(t);
             });
-            addToggleCell(rx, ry, colW, 15, 16, idx++, "Invisible", tag.getBooleanOr("Invisible", false), on -> {
+            addToggleCell(rx, ry, colW, 14, 15, idx++, "Invisible", tag.getBooleanOr("Invisible", false), on -> {
                 CompoundTag t = entityData();
                 if (on) t.putBoolean("Invisible", true);
                 else t.remove("Invisible");
                 writeEntityData(t);
             });
-            ry += ((idx + 1) / 2) * 16 + 2;
+            ry += ((idx + 1) / 2) * 15 + 12; // room for the palette's label
             add(GlowPalette.forTag(rx, ry, this::entityData, t -> {
                 writeEntityData(t);
                 rebuildWidgets();
