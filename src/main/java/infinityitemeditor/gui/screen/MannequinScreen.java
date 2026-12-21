@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import infinityitemeditor.InfinityItemEditor;
 import infinityitemeditor.compat.McCompat;
 import infinityitemeditor.core.ItemData;
+import infinityitemeditor.core.MannequinCommand;
 import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.ItemEditScreen;
@@ -301,7 +302,19 @@ public class MannequinScreen extends ItemEditScreen {
 
     private String buildSummonCommand() {
         CompoundTag tag = entityData();
-        return "/summon minecraft:mannequin ~ ~ ~ " + tag;
+        return "/" + MannequinCommand.single(tag);
+    }
+
+    private void summonHere() {
+        String marker = "iie" + Integer.toString((int) (System.nanoTime() & 0xFFFFFF), 36);
+        List<String> commands = MannequinCommand.split(entityData(), marker);
+        if (commands.isEmpty()) {
+            minecraft.keyboardHandler.setClipboard(buildSummonCommand());
+            showError("Too long to send: copied, paste it in a command block");
+            return;
+        }
+        commands.forEach(minecraft.getConnection()::sendCommand);
+        showOk(Component.literal("Summoned mannequin!"));
     }
 
     // ---------------------------------------------------------------- Live 3D Preview
@@ -478,9 +491,7 @@ public class MannequinScreen extends ItemEditScreen {
         }));
         add(StyledButton.of(leftX + halfL + 3, ly, leftW - halfL - 3, 18, Component.literal("Summon Here"), () -> {
             if (minecraft != null && minecraft.getConnection() != null) {
-                String cmd = buildSummonCommand();
-                minecraft.getConnection().sendCommand(cmd.startsWith("/") ? cmd.substring(1) : cmd);
-                showOk(Component.literal("Summoned mannequin!"));
+                summonHere();
             }
         }));
 
