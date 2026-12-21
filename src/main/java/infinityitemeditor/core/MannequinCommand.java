@@ -13,12 +13,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Writes the shortest /summon command for a mannequin, and splits it into several
- * commands when it is too long to send at once. Only keys whose type is known are
+ * Writes a short /summon command for a mannequin. Only keys whose type is known are
  * compacted; everything else is written exactly as vanilla would.
  */
 public final class MannequinCommand {
-    private static final int LIMIT = 256;
     private static final String SUMMON = "summon mannequin ~ ~ ~";
     private static final Set<String> FLAGS = Set.of("CustomNameVisible", "immovable", "hide_description",
             "Invulnerable", "NoGravity", "Glowing", "Silent", "Invisible");
@@ -29,56 +27,6 @@ public final class MannequinCommand {
     public static String single(CompoundTag tag) {
         Map<String, String> parts = parts(tag);
         return parts.isEmpty() ? SUMMON : SUMMON + " " + compound(parts);
-    }
-
-    /**
-     * Commands to run in order, each at most 256 characters. Returns an empty list
-     * when one value (such as a heavily customised item) cannot fit in any command.
-     */
-    public static List<String> split(CompoundTag tag, String marker) {
-        String single = single(tag);
-        if (single.length() <= LIMIT) return List.of(single);
-
-        Map<String, String> parts = parts(tag);
-        List<String> tags = new ArrayList<>();
-        if (tag.get("Tags") instanceof ListTag old) {
-            for (int i = 0; i < old.size(); i++) tags.add(string(old.getStringOr(i, "")));
-        }
-        tags.add(marker);
-        parts.remove("Tags");
-
-        Map<String, String> first = new LinkedHashMap<>();
-        first.put("Tags", "[" + String.join(",", tags) + "]");
-        List<String> equipment = new ArrayList<>();
-        if (tag.get("equipment") instanceof CompoundTag eq) {
-            parts.remove("equipment");
-            for (String slot : eq.keySet()) equipment.add("{equipment:{" + slot + ":" + item(eq.get(slot)) + "}}");
-        }
-
-        String selector = "@e[tag=" + marker + ",limit=1]";
-        String merge = "data merge entity " + selector + " ";
-        List<String> merges = new ArrayList<>();
-        Map<String, String> pending = new LinkedHashMap<>();
-        for (var e : parts.entrySet()) {
-            first.put(e.getKey(), e.getValue());
-            if ((SUMMON + " " + compound(first)).length() <= LIMIT) continue;
-            first.remove(e.getKey());
-            pending.put(e.getKey(), e.getValue());
-            if ((merge + compound(pending)).length() > LIMIT && pending.size() > 1) {
-                pending.remove(e.getKey());
-                merges.add(merge + compound(pending));
-                pending.clear();
-                pending.put(e.getKey(), e.getValue());
-            }
-        }
-        if (!pending.isEmpty()) merges.add(merge + compound(pending));
-        for (String slot : equipment) merges.add(merge + slot);
-
-        List<String> out = new ArrayList<>();
-        out.add(SUMMON + " " + compound(first));
-        out.addAll(merges);
-        out.add("tag " + selector + " remove " + marker);
-        return out.stream().allMatch(c -> c.length() <= LIMIT) ? out : List.of();
     }
 
     private static Map<String, String> parts(CompoundTag tag) {

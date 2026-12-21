@@ -306,14 +306,13 @@ public class MannequinScreen extends ItemEditScreen {
     }
 
     private void summonHere() {
-        String marker = "iie" + Integer.toString((int) (System.nanoTime() & 0xFFFFFF), 36);
-        List<String> commands = MannequinCommand.split(entityData(), marker);
-        if (commands.isEmpty()) {
-            minecraft.keyboardHandler.setClipboard(buildSummonCommand());
-            showError("Too long to send: copied, paste it in a command block");
+        String cmd = buildSummonCommand().substring(1);
+        if (cmd.length() > 256) {
+            minecraft.keyboardHandler.setClipboard("/" + cmd);
+            showError("Too long to send (" + cmd.length() + "/256): copied instead");
             return;
         }
-        commands.forEach(minecraft.getConnection()::sendCommand);
+        minecraft.getConnection().sendCommand(cmd);
         showOk(Component.literal("Summoned mannequin!"));
     }
 
