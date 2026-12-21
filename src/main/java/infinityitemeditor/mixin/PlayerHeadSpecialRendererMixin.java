@@ -34,9 +34,7 @@ public abstract class PlayerHeadSpecialRendererMixin {
         infinityitemeditor$pushed = Config.get().spinningPlayerHeads && !inHeadDb;
         if (!infinityitemeditor$pushed) return;
         poseStack.pushPose();
-        poseStack.translate(0.5f, 0.0f, 0.5f);
         poseStack.mulPose(new Matrix4f().rotateY((float) Math.toRadians(Util.getMillis() / 30 % 360)));
-        poseStack.translate(-0.5f, 0.0f, -0.5f);
     }
 
     @Inject(method = "submit(Lnet/minecraft/client/renderer/PlayerSkinRenderCache$RenderInfo;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IIZI)V", at = @At("TAIL"))
