@@ -54,7 +54,7 @@ public final class ClientEvents {
         pickData = LoaderPlatform.registerKey(new KeyMapping("key.pickdata", InputConstants.KEY_N, CATEGORY));
         // Gives a key that opens the locked container (shulker box, chest...) held in the main hand.
         makeKey = LoaderPlatform.registerKey(new KeyMapping("key.makekey", InputConstants.KEY_J, CATEGORY));
-        // Copies the looked-at player's (or mob's) items into shulker boxes; full inventory with op.
+        // Copies the looked-at player's (or mob's) armor and held items; with Shift, items into shulker boxes.
         copyInventory = LoaderPlatform.registerKey(new KeyMapping("key.copyinventory", InputConstants.KEY_O, CATEGORY));
         // Shows scrambled (obfuscated, §k) chat text as plain text; again scrambles it back.
         revealObfuscated = LoaderPlatform.registerKey(new KeyMapping("key.chatreveal", InputConstants.KEY_I, CATEGORY));
@@ -306,9 +306,9 @@ public final class ClientEvents {
         while (copyInventory.consumeClick()) {
             if (mc.gui.screen() == null) {
                 if (mc.player.isShiftKeyDown()) {
-                    ItemActions.copyEntityGear(mc);
-                } else {
                     infinityitemeditor.core.InventoryCopy.copy(mc);
+                } else {
+                    ItemActions.copyEntityGear(mc);
                 }
             }
         }
