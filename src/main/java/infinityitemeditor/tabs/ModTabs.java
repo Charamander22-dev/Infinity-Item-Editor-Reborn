@@ -14,23 +14,39 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
- * The editor's creative tabs. Tabs whose contents depend on the world (nearby blocks, loaded
- * block entities...) are rebuilt each time they are opened, and they never assume a world
- * exists: other mods (JEI, REI, EMI) and the search index may build tabs before a world is
- * loaded or from another thread, and that is what crashed the old version.
+ * The editor's creative tabs. Heavy and world-dependent tabs (nearby blocks, loaded block
+ * entities, nearby players, and the 11 head database tabs) are deferred until actually selected
+ * so opening the Creative Menu never freezes the render thread.
  */
 public final class ModTabs {
-    /** Tabs to rebuild when selected, because their contents change while playing. */
-    private static final List<CreativeModeTab> DYNAMIC = new ArrayList<>();
+    /** Tabs that display a search bar in the Creative Menu. */
+    private static final Set<CreativeModeTab> SEARCHABLE = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Tabs that skip global tryRebuildTabContents() and only build when the player selects them. */
+    private static final Set<CreativeModeTab> LAZY_ON_SELECT = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Tabs whose contents change during play and should rebuild when selected. */
+    private static final Set<CreativeModeTab> REBUILD_ON_SELECT = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Head tabs mapped to their category so we only rebuild them when their loaded head count changes. */
+    private static final Map<CreativeModeTab, Heads.Category> HEAD_TABS = new IdentityHashMap<>();
+    private static final Map<CreativeModeTab, Integer> HEAD_BUILT_COUNT = new IdentityHashMap<>();
+    /** Non-null only while ModTabs.rebuild(tab) is actively populating that specific tab. */
+    private static volatile CreativeModeTab buildingOnSelect;
     /** Tabs with their own search bar whose items also show in the vanilla search tab. */
     private static final java.util.Set<String> IN_VANILLA_SEARCH = java.util.Set.of(
             "hidden", "block_states", "unobtainable", "mob_variants", "sulfur_cubes", "banners", "fireworks", "void", "saved");
+    /** World-dependent tabs that change while playing and should not run during global CreativeMenu open. */
+    private static final java.util.Set<String> WORLD_LAZY = java.util.Set.of(
+            "nearby_blocks", "nearby_players", "loaded_block_entities");
+    /** Small mutable collection tabs that should refresh on select. */
+    private static final java.util.Set<String> MUTABLE_ON_SELECT = java.util.Set.of(
+            "saved", "void");
 
     private ModTabs() {
     }
@@ -98,8 +114,11 @@ public final class ModTabs {
         }
         if (config.headTabsEnabled) {
             for (Heads.Category category : Heads.Category.values()) {
-                register("heads_" + category.id.replace('-', '_'), "gui.headcollection.category." + category.id, category::icon, true,
+                CreativeModeTab headTab = register("heads_" + category.id.replace('-', '_'),
+                        "gui.headcollection.category." + category.id, category::icon, true,
                         (params, out) -> Heads.get(category).forEach(head -> out.accept(head.stack())));
+                HEAD_TABS.put(headTab, category);
+                LAZY_ON_SELECT.add(headTab);
             }
         }
     }
@@ -149,11 +168,15 @@ public final class ModTabs {
         }
     }
 
-    private static CreativeModeTab register(String id, String titleKey, Supplier<ItemStack> icon, boolean dynamic,
+    private static CreativeModeTab register(String id, String titleKey, Supplier<ItemStack> icon, boolean searchable,
                                  BiConsumer<CreativeModeTab.ItemDisplayParameters, SafeOutput> contents) {
         CreativeModeTab.Builder builder = LoaderPlatform.creativeTabBuilder();
         // Tabs with a search bar get the vanilla search background, which has the text field.
-        if (dynamic) builder.backgroundTexture(CreativeModeTab.createTextureLocation("item_search"));
+        if (searchable) builder.backgroundTexture(CreativeModeTab.createTextureLocation("item_search"));
+        boolean lazyWorld = WORLD_LAZY.contains(id);
+        boolean mutable = MUTABLE_ON_SELECT.contains(id);
+        boolean isHeadTab = id.startsWith("heads_");
+        CreativeModeTab[] ref = new CreativeModeTab[1];
         CreativeModeTab tab = builder
                 .title(Component.translatable(titleKey))
                 .icon(() -> {
@@ -165,8 +188,13 @@ public final class ModTabs {
                     }
                 })
                 .displayItems((params, output) -> {
+                    // Defer heavy/world-dependent tabs (nearby blocks, block entities, players, 11 head tabs)
+                    // until the player actually clicks that tab, so opening the Creative Menu is instant.
+                    if ((lazyWorld || isHeadTab) && buildingOnSelect != ref[0]) {
+                        return;
+                    }
                     // World-bound tabs (nearby, loaded) and the huge head tabs stay out of the vanilla search.
-                    boolean inSearch = !dynamic || IN_VANILLA_SEARCH.contains(id);
+                    boolean inSearch = !searchable || IN_VANILLA_SEARCH.contains(id);
                     SafeOutput safe = new SafeOutput(output, inSearch ? CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS : CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
                     try {
                         contents.accept(params, safe);
@@ -175,29 +203,51 @@ public final class ModTabs {
                     }
                 })
                 .build();
+        ref[0] = tab;
         LoaderPlatform.registerCreativeTab(Identifier.fromNamespaceAndPath(InfinityItemEditor.MODID, id), tab);
-        if (dynamic) DYNAMIC.add(tab);
+        if (searchable) SEARCHABLE.add(tab);
+        if (lazyWorld) {
+            LAZY_ON_SELECT.add(tab);
+            REBUILD_ON_SELECT.add(tab);
+        } else if (mutable) {
+            REBUILD_ON_SELECT.add(tab);
+        }
         return tab;
     }
 
     public static boolean isDynamic(CreativeModeTab tab) {
-        return DYNAMIC.contains(tab);
+        return LAZY_ON_SELECT.contains(tab) || REBUILD_ON_SELECT.contains(tab);
     }
 
     /** Tabs with their own search bar: the saved, nearby, block entity, hidden and head tabs. */
     public static boolean isSearchable(CreativeModeTab tab) {
-        return tab != null && DYNAMIC.contains(tab);
+        return tab != null && SEARCHABLE.contains(tab);
     }
 
-    /** Rebuilds a dynamic tab with the current world. Called when the tab is selected. */
+    /** Rebuilds a lazy or world-dependent tab when selected. Static tabs are never rebuilt. */
     public static void rebuild(CreativeModeTab tab) {
         Minecraft mc = Minecraft.getInstance();
-        if (!isDynamic(tab) || mc.level == null || mc.player == null) return;
+        if (tab == null || mc.level == null || mc.player == null) return;
+        Heads.Category headCat = HEAD_TABS.get(tab);
+        if (headCat != null) {
+            int count = Heads.get(headCat).size();
+            Integer prev = HEAD_BUILT_COUNT.get(tab);
+            if (prev != null && prev == count && !tab.getDisplayItems().isEmpty()) {
+                return;
+            }
+            HEAD_BUILT_COUNT.put(tab, count);
+        } else if (!REBUILD_ON_SELECT.contains(tab)) {
+            return;
+        }
+        CreativeModeTab prevBuilding = buildingOnSelect;
+        buildingOnSelect = tab;
         try {
             boolean op = mc.options.operatorItemsTab().get();
             tab.buildContents(new CreativeModeTab.ItemDisplayParameters(mc.level.enabledFeatures(), op, mc.level.registryAccess()));
         } catch (RuntimeException e) {
             InfinityItemEditor.LOGGER.warn("Could not refresh a creative tab: {}", e.toString());
+        } finally {
+            buildingOnSelect = prevBuilding;
         }
     }
 }
