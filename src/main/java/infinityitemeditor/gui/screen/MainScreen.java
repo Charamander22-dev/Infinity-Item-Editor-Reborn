@@ -10,6 +10,7 @@ import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.ItemEditScreen;
 import infinityitemeditor.gui.style.StyleManager;
 import infinityitemeditor.gui.widget.FormatPalette;
+import infinityitemeditor.gui.widget.GlowPalette;
 import infinityitemeditor.gui.widget.NumberSlider;
 import infinityitemeditor.gui.widget.StyledButton;
 import infinityitemeditor.gui.widget.StyledCycle;
@@ -40,6 +41,7 @@ public class MainScreen extends ItemEditScreen {
     private static final String[] RIGHT_TABS = {"gui.main.display", "gui.main.data", "gui.main.other"};
 
     private EditBox nameField;
+    private int glowPaletteX = -1, glowPaletteY;
     private EditBox idField;
     private String idText;
     private boolean focusIdAfterInit;
@@ -111,6 +113,7 @@ public class MainScreen extends ItemEditScreen {
         int fieldW = Math.min(200, width - 2 * colW - 30);
         int fx = cx - fieldW / 2;
         int y = 66;
+        glowPaletteX = -1;
 
         nameField = add(new EditBox(font, fx, y, fieldW - 22, 18, Component.translatable("gui.main.name")));
         add(StyledButton.of(fx + fieldW - 20, y - 1, 20, 20, Component.literal("✕"), () -> {
@@ -174,6 +177,15 @@ public class MainScreen extends ItemEditScreen {
         })).tooltip(Component.translatable("gui.main.namelore.tooltip"));
         add(StyledButton.of(fx + fieldW / 2 + 2, y, fieldW / 2 - 2, 20, Component.translatable("gui.main.hidelines"), () -> open(new TooltipFlagsScreen(this, session))))
                 .tooltip(Component.translatable("gui.main.hidelines.tooltip"));
+
+        // A spawn egg: the Glow Color strip, as on the Spawn Egg screen (when there is room above the footer).
+        if (s.getItem() instanceof net.minecraft.world.item.SpawnEggItem && y + 24 + 10 + 12 <= height - 28) {
+            glowPaletteX = cx - GlowPalette.width() / 2;
+            glowPaletteY = y + 34;
+            add(new GlowPalette(glowPaletteX, glowPaletteY, () -> GlowPalette.teamOf(stack()), team -> {
+                apply(GlowPalette.withTeam(stack(), team));
+            }));
+        }
 
         addFooter();
 
@@ -513,6 +525,9 @@ public class MainScreen extends ItemEditScreen {
         super.extractContentAbove(g, mouseX, mouseY, partialTick);
         if (idField != null) {
             g.text(font, Component.translatable("gui.main.id"), idField.getX(), idField.getY() - 9, StyleManager.get().mutedColor());
+        }
+        if (glowPaletteX >= 0) {
+            g.text(font, Component.translatable("gui.entity.glowpalette"), glowPaletteX, glowPaletteY - 10, StyleManager.get().mutedColor());
         }
         if (nameField != null) {
             g.text(font, Component.translatable("gui.main.name"), nameField.getX(), nameField.getY() - 9, StyleManager.get().mutedColor());

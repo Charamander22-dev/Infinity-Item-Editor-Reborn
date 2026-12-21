@@ -47,6 +47,8 @@ public class Config {
     public boolean voidTabEnabled = true;
     public boolean voidTabHideHeads = false;
     public boolean voidAddNotification = false;
+    /** Scoreboard team of each glow color on your server; %s is the color code (0-9, a-f). Edit it in the config file. */
+    public String glowTeamPattern = "LD_Color_%s";
     /** How many Void items are kept (newest first); older ones are dropped. */
     public int voidMaxEntries = 4096;
     /** Once, in a world, copies the Void of Infinity Item Editor Re (.minecraft/infinity-data/void) into this one. */

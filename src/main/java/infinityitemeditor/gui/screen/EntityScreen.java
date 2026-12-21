@@ -6,6 +6,7 @@ import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.ItemEditScreen;
 import infinityitemeditor.gui.style.StyleManager;
 import infinityitemeditor.gui.widget.FormatPalette;
+import infinityitemeditor.gui.widget.GlowPalette;
 import infinityitemeditor.gui.widget.NumberSlider;
 import infinityitemeditor.gui.widget.StyledButton;
 import infinityitemeditor.gui.widget.StyledToggle;
@@ -40,6 +41,7 @@ public class EntityScreen extends ItemEditScreen {
     private EditBox nameField;
     private int mobButtonX = -1, mobButtonY;
     private EntityType<?> shownType;
+    private int paletteX = -1, paletteY;
 
     public EntityScreen(Screen parent, EditSession session) {
         super(Component.translatable("gui.entity"), parent, session);
@@ -179,6 +181,16 @@ public class EntityScreen extends ItemEditScreen {
             write(new CompoundTag());
             rebuildWidgets();
         }));
+        y += 26;
+
+        // Glow Color: the 16 colors, like the name's. A glowing mob takes the color of its team.
+        paletteX = x + font.width(Component.translatable("gui.entity.glowpalette")) + 6;
+        paletteY = y;
+        add(new GlowPalette(paletteX, paletteY, () -> GlowPalette.teamOf(stack()), team -> {
+            apply(GlowPalette.withTeam(stack(), team));
+            // Refreshes the Glowing toggle above.
+            rebuildWidgets();
+        }));
         addFooter();
     }
 
@@ -210,6 +222,10 @@ public class EntityScreen extends ItemEditScreen {
         if (mobButtonX >= 0) {
             g.text(font, Component.translatable("gui.entity.type"), mobButtonX, mobButtonY - 10, style.mutedColor());
             g.item(MobPickerScreen.icon(type()), mobButtonX + 3, mobButtonY + 1);
+        }
+        if (paletteX >= 0) {
+            g.text(font, Component.translatable("gui.entity.glowpalette"), paletteX - font.width(Component.translatable("gui.entity.glowpalette")) - 6,
+                    paletteY + 1, style.mutedColor());
         }
         if (nameField != null) g.text(font, Component.translatable("gui.entity.name"), nameField.getX(), nameField.getY() - 9, style.mutedColor());
         if (!(stack().getItem() instanceof SpawnEggItem)) {

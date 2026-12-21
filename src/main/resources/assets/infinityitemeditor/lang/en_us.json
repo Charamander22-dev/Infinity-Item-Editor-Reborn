@@ -81,6 +81,8 @@
   "gui.entity.scale": "Scale",
   "gui.entity.effects": "Mob effects",
   "gui.entity.clear": "Clear mob data",
+  "gui.entity.glowpalette": "Glow Color:",
+  "gui.glowpalette.clear": "No team (default white outline)",
   "gui.entity.notegg": "Not a spawn egg: the data is kept, and used by items that place entities",
   "gui.entityeffects": "Mob Effects",
   "gui.potion.makedrinkable": "Make drinkable (effects apply on use)",
