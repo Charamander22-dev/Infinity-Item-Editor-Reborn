@@ -9,7 +9,7 @@ def compatDir = "../src/mc${mcVersion.replace('.', '_')}"
 def mcParts = mcVersion.tokenize('.')
 def mcNext = "${mcParts[0]}.${Integer.parseInt(mcParts[1]) + 1}"
 
-version = "2.2.4+${mcVersion}-neoforge"
+version = "2.2.5+${mcVersion}-neoforge"
 group = 'infinityitemeditor'
 
 base {

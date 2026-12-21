@@ -19,8 +19,8 @@ import java.nio.file.Path;
 public class Config {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     public static final String DEFAULT_HEAD_API_BASE = "https://minecraft-heads.com";
-    /** No key ships with the mod: each player puts their own minecraft-heads.com key in the config. */
-    public static final String DEFAULT_HEAD_API_KEY = "";
+    /** Approved minecraft-heads.com v2 API key bundled for Infinity Item Editor Reborn releases. */
+    public static final String DEFAULT_HEAD_API_KEY = "AX9QRxXJ+FAPnH4nN3pqSmup/LahUlrOqlNG448soId0ijkZSdfgriyDX5ymcybrslC/yQ0KbSsPqn3JrJllBw==";
     public static final String DEFAULT_HEAD_APP_UUID = "538e97d7-c0bc-4960-a26f-38fc465e97e5";
     private static Config instance = new Config();
 
@@ -97,7 +97,7 @@ public class Config {
     /** Tooltips use the editor style's colors when a non-vanilla style is active. */
     public boolean styledTooltips = true;
     /** Player head items spin slowly (the original's HeadRenderer, revived). */
-    public boolean spinningPlayerHeads = true;
+    public boolean spinningPlayerHeads = false;
     /** Capes from infinityitemeditor-data/players/&lt;uuid&gt;.json (the original's PlayerLayer, revived). */
     public boolean playerCapesEnabled = true;
 
@@ -174,7 +174,7 @@ public class Config {
         serverGuardMaxSpeed = Math.min(95, serverGuardMaxSpeed);
         if (headApiBase == null || headApiBase.isBlank()) headApiBase = DEFAULT_HEAD_API_BASE;
         while (headApiBase.endsWith("/")) headApiBase = headApiBase.substring(0, headApiBase.length() - 1);
-        if (headApiKey == null) headApiKey = DEFAULT_HEAD_API_KEY;
+        if (headApiKey == null || headApiKey.isBlank()) headApiKey = DEFAULT_HEAD_API_KEY;
         // Configs written before the UUID was known saved it empty: fill in the default.
         if (headAppUuid == null || headAppUuid.isBlank()) headAppUuid = DEFAULT_HEAD_APP_UUID;
         headApiKey = headApiKey.trim();

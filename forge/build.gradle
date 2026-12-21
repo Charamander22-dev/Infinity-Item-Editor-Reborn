@@ -10,7 +10,7 @@ def mcParts = mcVersion.tokenize('.')
 def mcNext = "${mcParts[0]}.${Integer.parseInt(mcParts[1]) + 1}"
 def forgeMajor = forgeVersion.tokenize('-')[1].tokenize('.')[0]
 
-version = "2.2.4+${mcVersion}-forge"
+version = "2.2.5+${mcVersion}-forge"
 group = 'infinityitemeditor'
 
 base {
