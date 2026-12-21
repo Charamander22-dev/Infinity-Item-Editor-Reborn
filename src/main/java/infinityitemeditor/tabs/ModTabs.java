@@ -191,6 +191,9 @@ public final class ModTabs {
                     // Defer heavy/world-dependent tabs (nearby blocks, block entities, players, 11 head tabs)
                     // until the player actually clicks that tab, so opening the Creative Menu is instant.
                     if ((lazyWorld || isHeadTab) && buildingOnSelect != ref[0]) {
+                        // Vanilla hides empty tabs, so keep one placeholder until the tab is selected.
+                        HEAD_BUILT_COUNT.remove(ref[0]);
+                        output.accept(new ItemStack(Items.PLAYER_HEAD), CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
                         return;
                     }
                     // World-bound tabs (nearby, loaded) and the huge head tabs stay out of the vanilla search.
