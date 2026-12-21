@@ -8,6 +8,7 @@ import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.ItemEditScreen;
 import infinityitemeditor.gui.style.StyleManager;
+import infinityitemeditor.gui.widget.GlowPalette;
 import infinityitemeditor.gui.widget.NumberSlider;
 import infinityitemeditor.gui.widget.StyledButton;
 import infinityitemeditor.gui.widget.StyledToggle;
@@ -468,8 +469,8 @@ public class SulfurCubeScreen extends ItemEditScreen {
             ry += 22;
 
             int colW = (rw - 4) / 2;
-            int toggleH = 15;
-            int toggleStep = 17;
+            int toggleH = 14;
+            int toggleStep = 15;
 
             int idx = 0;
             addToggleCell(rx, ry, colW, toggleH, toggleStep, idx++, "Invisible Cube", hasInvisEffect(tag), this::setInvisEffect);
@@ -519,7 +520,14 @@ public class SulfurCubeScreen extends ItemEditScreen {
                     writeEntityData(t);
                 });
             }
-            ry += ((idx + 1) / 2) * toggleStep + 4;
+            ry += ((idx + 1) / 2) * toggleStep + 2;
+            add(GlowPalette.forTag(rx, ry, this::entityData, t -> {
+                // A bucket has no team: the color needs the spawn egg.
+                if (isBucket()) ensureSpawnEgg("required for Glow Color");
+                writeEntityData(t);
+                rebuildWidgets();
+            }));
+            ry += 14;
 
             // 1-Click Archetype & Skull Presets (2 rows of 5)
             String[] presetLabels = {"Empty", "TNT", "Magma", "Slime", "Honey", "Blue Ice", "Glowstone", "Obsidian", "Dragon", "Wither"};

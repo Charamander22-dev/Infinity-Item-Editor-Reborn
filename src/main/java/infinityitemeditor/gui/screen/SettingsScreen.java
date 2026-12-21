@@ -47,7 +47,6 @@ public class SettingsScreen extends ParentScreen {
             Row.flag("containerPeekEnabled", "Container peek", "Shows a looked-at container's items under the crosshair (needs op)."),
             Row.flag("playerNameplatesEnabled", "Player nameplates", "Extra nameplates from infinityitemeditor-data/players."),
             Row.flag("playerCapesEnabled", "Player capes", "Capes from infinityitemeditor-data/players."),
-            Row.flag("spinningPlayerHeads", "Spinning player heads", "Player head items spin slowly."),
             Row.flag("spectrumShieldEnabled", "Rainbow shields", "Shields named Spectrum, Creative or Chroma cycle their colors."),
             Row.section("Items & tooltips"),
             Row.flag("containerTooltipPreview", "Container contents in tooltips", "Shulker boxes and other containers show their items when hovered."),

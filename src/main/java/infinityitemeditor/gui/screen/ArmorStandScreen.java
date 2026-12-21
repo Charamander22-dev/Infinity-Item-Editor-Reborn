@@ -8,6 +8,7 @@ import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.ItemEditScreen;
 import infinityitemeditor.gui.style.StyleManager;
+import infinityitemeditor.gui.widget.GlowPalette;
 import infinityitemeditor.gui.widget.NumberSlider;
 import infinityitemeditor.gui.widget.StyledButton;
 import infinityitemeditor.gui.widget.StyledToggle;
@@ -182,7 +183,7 @@ public class ArmorStandScreen extends ItemEditScreen {
         for (int i = 0; i < FLAGS.length; i++) {
             String flag = FLAGS[i];
             int col = i % 2, row = i / 2;
-            if (ty + row * 20 + 18 > height - 28) break;
+            if (ty + row * 20 + 18 > height - 40) break;
             add(new StyledToggle(x + col * (tw + 4), ty + row * 20, tw, 18, Component.translatable("gui.armorstandeditorproperties." + flag.toLowerCase()),
                     tag.getBooleanOr(flag, false), v -> {
                 CompoundTag t = data();
@@ -192,6 +193,12 @@ public class ArmorStandScreen extends ItemEditScreen {
                 if (flag.equals("ShowArms")) rebuildWidgets();
             }));
         }
+
+        int glowY = Math.min(height - 36, ty + ((FLAGS.length + 1) / 2) * 20 + 2);
+        add(GlowPalette.forTag(x, glowY, this::data, t -> {
+            writeData(t);
+            rebuildWidgets();
+        }));
 
         slotsX = width - 30;
         slotsY = 50;

@@ -120,7 +120,7 @@ public abstract class ItemEditScreen extends ParentScreen {
             int size = 16 * previewScale;
             boolean hovered = GuiUtil.inside(mouseX, mouseY, previewX, previewY, size, size);
             StyleManager.get().slot(g, previewX - 2, previewY - 2, size + 4, hovered);
-            if (hovered) {
+            if (hovered && !stack().is(net.minecraft.world.item.Items.PLAYER_HEAD)) {
                 // Spins while hovered, as the 1.16 preview did (a turn about the vertical axis,
                 // drawn as a horizontal squash since the GUI is flat).
                 float turn = (float) Math.cos(net.minecraft.util.Util.getMillis() / 400.0);

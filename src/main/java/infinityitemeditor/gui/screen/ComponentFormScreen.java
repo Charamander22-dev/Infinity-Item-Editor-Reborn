@@ -11,6 +11,7 @@ import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.GuiUtil;
 import infinityitemeditor.gui.ItemEditScreen;
 import infinityitemeditor.gui.style.StyleManager;
+import infinityitemeditor.gui.widget.GlowPalette;
 import infinityitemeditor.gui.widget.NumberSlider;
 import infinityitemeditor.gui.widget.StyledButton;
 import infinityitemeditor.gui.widget.StyledCycle;
@@ -320,7 +321,9 @@ public class ComponentFormScreen extends ItemEditScreen {
         previewX = 10;
         previewY = 20;
         top = 58;
-        bottom = height - 56;
+        boolean glow = type == net.minecraft.core.component.DataComponents.ENTITY_DATA
+                || type == net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA;
+        bottom = height - (glow ? 70 : 56);
         rows.clear();
         placed.clear();
         String rootLabel = entry != null ? entry.name() : ItemData.componentId(type).getPath();
@@ -328,6 +331,10 @@ public class ComponentFormScreen extends ItemEditScreen {
         int formW = formW();
         int left = left();
         for (int i = 0; i < rows.size(); i++) addRowWidgets(i, rows.get(i), left, formW);
+
+        if (glow && root instanceof CompoundTag) {
+            add(GlowPalette.forTag(width / 2 - GlowPalette.width() / 2, height - 64, () -> (CompoundTag) root, t -> structureChanged()));
+        }
 
         int by = height - 50, bw = (formW - 12) / 4;
         add(StyledButton.of(left, by, bw, 20, Component.translatable("gui.form.raw"), () -> open(new ComponentEditScreen(this, session, type, true))))

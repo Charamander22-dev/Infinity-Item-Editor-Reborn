@@ -468,10 +468,15 @@ public final class ServerSafety {
         String item = ItemData.itemId(stack.getItem());
         if (item.startsWith("minecraft:") && item.endsWith("_spawn_egg") && !id.isEmpty()) {
             String expected = item.substring(0, item.length() - "_spawn_egg".length());
-            if (!expected.equals(id)) problem(out, depth, "entity.egg", id, expected);
+            if (!expected.equals(id) && hasEgg(id)) problem(out, depth, "entity.egg", id, expected);
         }
         String bad = badEntityField(entity, 0);
         if (bad != null) problem(out, depth, "entity.field", bad);
+    }
+
+    /** Entities with no spawn egg of their own have to ride on another mob's egg, so that is allowed. */
+    private static boolean hasEgg(String id) {
+        return ItemData.entityTypeById(id).map(t -> net.minecraft.world.item.SpawnEggItem.byId(t).isPresent()).orElse(true);
     }
 
     /** A UUID-like field saved as a list of strings, or a flag saved as text, anywhere in the entity. */
@@ -651,7 +656,7 @@ public final class ServerSafety {
             }
             if (item.startsWith("minecraft:") && item.endsWith("_spawn_egg") && !id.isEmpty()) {
                 String expected = item.substring(0, item.length() - "_spawn_egg".length());
-                if (!expected.equals(id)) entity.putString("id", expected);
+                if (!expected.equals(id) && hasEgg(id)) entity.putString("id", expected);
             }
             removeBadFields(entity, 0);
         }

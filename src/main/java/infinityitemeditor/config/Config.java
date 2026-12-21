@@ -96,8 +96,6 @@ public class Config {
     public boolean potionHitLog = true;
     /** Tooltips use the editor style's colors when a non-vanilla style is active. */
     public boolean styledTooltips = true;
-    /** Player head items spin slowly (the original's HeadRenderer, revived). */
-    public boolean spinningPlayerHeads = false;
     /** Capes from infinityitemeditor-data/players/&lt;uuid&gt;.json (the original's PlayerLayer, revived). */
     public boolean playerCapesEnabled = true;
 
