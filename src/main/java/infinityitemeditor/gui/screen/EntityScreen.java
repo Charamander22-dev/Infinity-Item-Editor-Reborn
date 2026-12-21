@@ -151,7 +151,7 @@ public class EntityScreen extends ItemEditScreen {
         CompoundTag tag = data();
         for (int i = 0; i < FLAGS.length; i++) {
             String flag = FLAGS[i];
-            add(new StyledToggle(x + (i % cols) * (cw + 4), y + (i / cols) * 22, cw, 20, Component.literal(flag), tag.getBooleanOr(flag, false), v -> {
+            add(new StyledToggle(x + (i % cols) * (cw + 4), y + (i / cols) * 15, cw, 14, Component.literal(flag), tag.getBooleanOr(flag, false), v -> {
                 CompoundTag t = data();
                 if (v) t.putBoolean(flag, true);
                 else t.remove(flag);
@@ -163,7 +163,17 @@ public class EntityScreen extends ItemEditScreen {
                 write(t);
             }));
         }
-        y += ((FLAGS.length + cols - 1) / cols) * 22 + 4;
+        y += ((FLAGS.length + cols - 1) / cols) * 15 + 1;
+
+        // Glow Color, right under the Glowing toggle. A glowing mob takes the color of its team.
+        paletteX = x + font.width(Component.translatable("gui.entity.glowpalette")) + 6;
+        paletteY = y;
+        add(new GlowPalette(paletteX, paletteY, () -> GlowPalette.teamOf(stack()), team -> {
+            apply(GlowPalette.withTeam(stack(), team));
+            // Refreshes the Glowing toggle above.
+            rebuildWidgets();
+        }));
+        y += 12;
 
         int third = (w - 8) / 3;
         add(new NumberSlider(x, y, third, 20, Component.translatable("gui.entity.health"), 0, 1024, tag.getFloatOr("Health", 20f), 1,
@@ -192,16 +202,6 @@ public class EntityScreen extends ItemEditScreen {
         add(StyledButton.of(x + 2 * third + 8, y, third, 20, Component.literal("Copy /summon"), this::copySummon))
                 .tooltip(Component.literal("Copy /summon command to clipboard"));
         y += 25;
-
-        // Glow Color: the 16 colors, like the name's. A glowing mob takes the color of its team.
-        paletteX = x + font.width(Component.translatable("gui.entity.glowpalette")) + 6;
-        paletteY = y;
-        add(new GlowPalette(paletteX, paletteY, () -> GlowPalette.teamOf(stack()), team -> {
-            apply(GlowPalette.withTeam(stack(), team));
-            // Refreshes the Glowing toggle above.
-            rebuildWidgets();
-        }));
-        y += 16;
 
         // Owner UUID binder (pets, projectiles, vex, etc.)
         ownerLabelX = x;
@@ -313,7 +313,7 @@ public class EntityScreen extends ItemEditScreen {
         EntityType<?> type = type();
         Optional<Holder<Item>> egg = SpawnEggItem.byId(type);
         if (egg.isEmpty()) {
-            showError("That mob has no spawn egg; the data stays on this item");
+            showOk(Component.literal("No spawn egg for this entity: use Copy /summon or Summon Here"));
             return;
         }
         CompoundTag tag = data();

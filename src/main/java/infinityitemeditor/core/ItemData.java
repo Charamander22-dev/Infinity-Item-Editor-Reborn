@@ -26,6 +26,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -348,7 +349,8 @@ public final class ItemData {
     public static DataResult<ItemStack> withEntityData(ItemStack stack, EntityType<?> type, CompoundTag tag) {
         try {
             TypedEntityData<EntityType<?>> proto = stack.getPrototype().get(DataComponents.ENTITY_DATA);
-            boolean defaultType = proto == null ? !(stack.getItem() instanceof SpawnEggItem) || McCompat.spawnEggType(new ItemStack(stack.getItem())) == type
+            // Other items default to a pig: any other mob is kept even with no data of its own.
+            boolean defaultType = proto == null ? (stack.getItem() instanceof SpawnEggItem ? McCompat.spawnEggType(new ItemStack(stack.getItem())) == type : type == EntityTypes.PIG)
                     : proto.type() == type;
             if (tag.isEmpty() && defaultType && (proto == null || proto.copyTagWithoutId().isEmpty())) {
                 return ItemStack.validateStrict(resetComponent(stack, DataComponents.ENTITY_DATA));

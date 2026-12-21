@@ -19,7 +19,6 @@
 		"EntityMoveMixin",
 		"ItemContainerContentsMixin",
 		"ItemStackMixin",
-		"PlayerHeadSpecialRendererMixin",
 		"ShieldSpecialRendererMixin",
 		"StringDecomposerMixin",
 		"StringUtilMixin",

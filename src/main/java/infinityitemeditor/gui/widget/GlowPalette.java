@@ -39,6 +39,20 @@ public class GlowPalette extends CompatWidget {
         this.onPick = onPick;
     }
 
+    /** A palette for a screen that edits an entity tag itself; picking a color turns Glowing on. */
+    public static GlowPalette forTag(int x, int y, Supplier<CompoundTag> read, Consumer<CompoundTag> write) {
+        return new GlowPalette(x, y, () -> read.get().getStringOr("Team", ""), team -> {
+            CompoundTag tag = read.get();
+            if (team == null) {
+                tag.remove("Team");
+            } else {
+                tag.putString("Team", team);
+                tag.putBoolean("Glowing", true);
+            }
+            write.accept(tag);
+        });
+    }
+
     public static int width() {
         return (COLORS.length + 1) * CELL + 2;
     }

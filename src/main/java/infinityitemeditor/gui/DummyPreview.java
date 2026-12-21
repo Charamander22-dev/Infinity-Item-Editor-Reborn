@@ -86,7 +86,8 @@ public final class DummyPreview {
         }
 
         long now = net.minecraft.util.Util.getMillis();
-        if (lastFrame != 0 && !turningModel && now - lastDrag > 2500) yaw += (now - lastFrame) * 0.05f;
+        // Heads stay put: turning them leaves them facing the wrong way.
+        if (lastFrame != 0 && !turningModel && now - lastDrag > 2500 && !stack.is(net.minecraft.world.item.Items.PLAYER_HEAD)) yaw += (now - lastFrame) * 0.05f;
         lastFrame = now;
 
         Entity e = entityFor(stack);
