@@ -55,6 +55,7 @@ public final class ModTabs {
         Config config = Config.get();
         if (config.presetsTabEnabled) {
             register("presets", "itemGroup.infinityitemeditor.presets", () -> new ItemStack(Items.COMMAND_BLOCK), false, TabContents::presets);
+            register("tf_admin_toolkit", "itemGroup.infinityitemeditor.tf_admin_toolkit", () -> new ItemStack(Items.MACE), true, TabContents::tfAdminToolkit);
         }
         if (config.armorTrimsTabEnabled) {
             register("armor_trims", "itemGroup.infinityitemeditor.trims", () -> new ItemStack(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE), false, TabContents::trims);

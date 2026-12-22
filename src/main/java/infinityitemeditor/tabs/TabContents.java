@@ -1235,9 +1235,6 @@ final class TabContents {
             maxBook.set(DataComponents.STORED_ENCHANTMENTS, max.toImmutable());
             out.accept(name(maxBook, "&cEvery Enchantment 255"));
         });
-        // TF Admin Toolkit (works with TFM Admin Panel Ban Hammer / Whack-to-Command; editable in NBT Editor)
-        addTfAdminToolkit(out);
-
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             out.accept(infinityitemeditor.collection.Heads.playerHead(mc.player.getGameProfile().name()));
@@ -1247,7 +1244,8 @@ final class TabContents {
         }
     }
 
-    private static void addTfAdminToolkit(SafeOutput out) {
+    /** Dedicated TF Admin Toolkit tab (works with TFM Admin Panel Ban Hammer / Whack-to-Command; editable in NBT Editor). */
+    static void tfAdminToolkit(CreativeModeTab.ItemDisplayParameters params, SafeOutput out) {
         List<ItemStack> tools = List.of(
                 tfTool(Items.MACE, "&c&lTF Ban Hammer", "gtfo {player}", "run", "attack",
                         "Whack player: /gtfo <player> (public ban + rollback)",
@@ -1261,11 +1259,29 @@ final class TabContents {
                 tfTool(Items.NETHERITE_AXE, "&c&lTF BanIP Axe", "banip {player}", "run", "attack",
                         "Whack player: /banip <player> (24h IP ban)",
                         "Shift+Whack: prefill in chat | Drop: deletes bind"),
-                tfTool(Items.BLAZE_ROD, "&6TF Noob Stick (1h -rb)", "noob -rb {player} 1h", "run", "attack",
+                tfTool(Items.DIAMOND_AXE, "&c&lTF BanIP /24 Range Axe", "banip {range24}", "run", "attack",
+                        "Whack player: /banip <range24> (24h /24 range IP ban)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.BEDROCK, "&4&lTF PermBan IP Hammer", "permban ip {ip}", "run", "attack",
+                        "Whack player: /permban ip <ip> (permanent IP ban)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.BLAZE_ROD, "&6TF Noob Stick (Default Banish)", "noob -rb {player}", "run", "attack",
+                        "Whack player: /noob -rb <player> (default banish + rollback)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.BLAZE_ROD, "&6TF Noob Stick (1h Banish)", "noob -rb {player} 1h", "run", "attack",
                         "Whack player: /noob -rb <player> 1h (banish + rollback)",
                         "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.BREEZE_ROD, "&cTF KickBan Stick (Default)", "noob -rb -b {player}", "run", "attack",
+                        "Whack player: /noob -rb -b <player> (kick-ban without banish + rollback)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
                 tfTool(Items.BREEZE_ROD, "&cTF KickBan Stick (1h)", "noob -rb -b {player} 1h", "run", "attack",
-                        "Whack player: /noob -rb -b <player> 1h (kick-ban + rollback)",
+                        "Whack player: /noob -rb -b <player> 1h (kick-ban without banish + rollback)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.STONE_SWORD, "&cTF KickBan Stick (No RB)", "noob -b {player}", "run", "attack",
+                        "Whack player: /noob -b <player> (kick-ban without banish, no rollback)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.LEATHER_BOOTS, "&eTF Kick Boot", "kick {player}", "run", "attack",
+                        "Whack player: /kick <player>",
                         "Shift+Whack: prefill in chat | Drop: deletes bind"),
                 tfTool(Items.TRIDENT, "&eTF Smite Trident", "smite {player}", "run", "attack",
                         "Whack player: /smite <player>",
@@ -1282,22 +1298,37 @@ final class TabContents {
                 tfTool(Items.TRIPWIRE_HOOK, "&4TF Lockup Wand (24h)", "lockup {player}", "run", "attack",
                         "Whack player: /lockup <player>",
                         "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.EMERALD, "&aTF Unban Wand", "unban {player}", "run", "attack",
+                        "Whack player: /unban <player>",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.EMERALD_BLOCK, "&aTF Unban -r Wand", "unban -r {player}", "run", "attack",
+                        "Whack player: /unban -r <player> (unban + restore builds)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
                 tfTool(Items.ENCHANTED_BOOK, "&bTF Smart PH Book", "@smartph", "run", "both",
                         "Whack / Right-click player: Smart PH (User + All IPs)",
+                        "Drop: deletes bind"),
+                tfTool(Items.PLAYER_HEAD, "&bTF Smart Alts Head", "@smartalts", "run", "both",
+                        "Whack / Right-click player: Smart Alts (User + All IPs)",
                         "Drop: deletes bind"),
                 tfTool(Items.ENDER_EYE, "&bTF IP Lookup Eye", "@iplookup", "run", "both",
                         "Whack / Right-click player: IP Lookup (ISP/Org/VPN)",
                         "Drop: deletes bind"),
+                tfTool(Items.GOLDEN_SWORD, "&6TF Creative Kill Sword", "@ck", "run", "both",
+                        "Whack / Right-click player: Check Creative Kill (/whois)",
+                        "Drop: deletes bind"),
                 tfTool(Items.CHEST, "&aTF InvSee Chest", "openinv {player}", "run", "both",
                         "Whack / Right-click player: /openinv <player>",
+                        "Drop: deletes bind"),
+                tfTool(Items.ENDER_CHEST, "&5TF EnderSee Chest", "openender {player}", "run", "both",
+                        "Whack / Right-click player: /openender <player>",
                         "Drop: deletes bind")
         );
 
-        // Full toolkit shulker box
+        // Full toolkit shulker box (25 tools fit cleanly in a 27-slot shulker!)
         ItemStack kit = new ItemStack(ItemData.itemById("minecraft:red_shulker_box").orElse(Items.SHULKER_BOX));
         name(kit, "&c&lTF Admin Toolkit");
         kit.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
-                Component.literal("Contains 14 TFM Ban Hammers & Admin Wands").withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY)),
+                Component.literal("Contains 25 TFM Ban Hammers, BanIP Axes & Admin Wands").withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY)),
                 Component.literal("Edit any item's custom_data.tfm_tool in NBT Editor").withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.DARK_GRAY)),
                 Component.literal("Dropping any bound tool deletes its bind").withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.RED))
         )));
