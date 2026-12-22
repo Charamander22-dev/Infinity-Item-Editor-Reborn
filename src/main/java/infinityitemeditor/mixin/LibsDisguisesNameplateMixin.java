@@ -25,6 +25,6 @@ public abstract class LibsDisguisesNameplateMixin {
         if (info == null) return;
 
         InvisiblePlayerNameplates.rememberPlayerSpawn(
-                packet.getId(), playerId, info.getProfile().getName());
+                packet.getId(), playerId, info.getProfile().name());
     }
 }
