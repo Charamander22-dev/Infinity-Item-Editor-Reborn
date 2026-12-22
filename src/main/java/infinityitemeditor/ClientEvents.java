@@ -273,6 +273,7 @@ public final class ClientEvents {
     }
 
     private static void tick(Minecraft mc) {
+        infinityitemeditor.render.InvisiblePlayerNameplates.tick(mc, Config.get().playerNameplatesEnabled);
         if (mc.player == null) {
             // Drain clicks made on the title screen so they don't fire on joining.
             while (editor.consumeClick()) ;
