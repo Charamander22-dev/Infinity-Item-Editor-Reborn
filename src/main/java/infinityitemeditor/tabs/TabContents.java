@@ -1235,6 +1235,9 @@ final class TabContents {
             maxBook.set(DataComponents.STORED_ENCHANTMENTS, max.toImmutable());
             out.accept(name(maxBook, "&cEvery Enchantment 255"));
         });
+        // TF Admin Toolkit (works with TFM Admin Panel Ban Hammer / Whack-to-Command; editable in NBT Editor)
+        addTfAdminToolkit(out);
+
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             out.accept(infinityitemeditor.collection.Heads.playerHead(mc.player.getGameProfile().name()));
@@ -1242,6 +1245,92 @@ final class TabContents {
         for (String mhf : MHF_HEADS) {
             out.accept(infinityitemeditor.collection.Heads.playerHead(mhf));
         }
+    }
+
+    private static void addTfAdminToolkit(SafeOutput out) {
+        List<ItemStack> tools = List.of(
+                tfTool(Items.MACE, "&c&lTF Ban Hammer", "gtfo {player}", "run", "attack",
+                        "Whack player: /gtfo <player> (public ban + rollback)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.MACE, "&4&lTF Silent Ban Hammer", "gtfo -s {player}", "run", "attack",
+                        "Whack player: /gtfo -s <player> (silent/shadow ban)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.MACE, "&6&lTF No-RB Ban Hammer", "gtfo -nrb {player}", "run", "attack",
+                        "Whack player: /gtfo -nrb <player> (ban, no rollback)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.NETHERITE_AXE, "&c&lTF BanIP Axe", "banip {player}", "run", "attack",
+                        "Whack player: /banip <player> (24h IP ban)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.BLAZE_ROD, "&6TF Noob Stick (1h -rb)", "noob -rb {player} 1h", "run", "attack",
+                        "Whack player: /noob -rb <player> 1h (banish + rollback)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.BREEZE_ROD, "&cTF KickBan Stick (1h)", "noob -rb -b {player} 1h", "run", "attack",
+                        "Whack player: /noob -rb -b <player> 1h (kick-ban + rollback)",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.TRIDENT, "&eTF Smite Trident", "smite {player}", "run", "attack",
+                        "Whack player: /smite <player>",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.PACKED_ICE, "&bTF Freeze Wand", "freeze {player}", "run", "attack",
+                        "Whack player: /freeze <player>",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.IRON_BARS, "&7TF Cage Wand", "cage {player}", "run", "attack",
+                        "Whack player: /cage <player>",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.SCULK_SENSOR, "&5TF Mute Wand (/stfu)", "stfu {player}", "run", "attack",
+                        "Whack player: /stfu <player>",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.TRIPWIRE_HOOK, "&4TF Lockup Wand (24h)", "lockup {player}", "run", "attack",
+                        "Whack player: /lockup <player>",
+                        "Shift+Whack: prefill in chat | Drop: deletes bind"),
+                tfTool(Items.ENCHANTED_BOOK, "&bTF Smart PH Book", "@smartph", "run", "both",
+                        "Whack / Right-click player: Smart PH (User + All IPs)",
+                        "Drop: deletes bind"),
+                tfTool(Items.ENDER_EYE, "&bTF IP Lookup Eye", "@iplookup", "run", "both",
+                        "Whack / Right-click player: IP Lookup (ISP/Org/VPN)",
+                        "Drop: deletes bind"),
+                tfTool(Items.CHEST, "&aTF InvSee Chest", "openinv {player}", "run", "both",
+                        "Whack / Right-click player: /openinv <player>",
+                        "Drop: deletes bind")
+        );
+
+        // Full toolkit shulker box
+        ItemStack kit = new ItemStack(ItemData.itemById("minecraft:red_shulker_box").orElse(Items.SHULKER_BOX));
+        name(kit, "&c&lTF Admin Toolkit");
+        kit.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
+                Component.literal("Contains 14 TFM Ban Hammers & Admin Wands").withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY)),
+                Component.literal("Edit any item's custom_data.tfm_tool in NBT Editor").withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.DARK_GRAY)),
+                Component.literal("Dropping any bound tool deletes its bind").withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.RED))
+        )));
+        kit.set(DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(tools));
+        out.accept(kit);
+
+        for (ItemStack tool : tools) {
+            out.accept(tool.copy());
+        }
+    }
+
+    private static ItemStack tfTool(Item item, String legacyName, String cmd, String mode, String trigger, String... loreLines) {
+        ItemStack stack = new ItemStack(item);
+        name(stack, legacyName);
+        stack.set(DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+
+        CompoundTag root = new CompoundTag();
+        CompoundTag tool = new CompoundTag();
+        tool.putString("cmd", cmd);
+        tool.putString("mode", mode);
+        tool.putString("trigger", trigger);
+        tool.putString("label", stack.getHoverName().getString());
+        root.put("tfm_tool", tool);
+        stack.set(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(root));
+
+        List<Component> lore = new ArrayList<>();
+        for (String line : loreLines) {
+            lore.add(Component.literal(line).withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY)));
+        }
+        lore.add(Component.literal("NBT: custom_data.tfm_tool.cmd = \"" + cmd + "\"").withStyle(s -> s.withItalic(false).withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
+        stack.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lore));
+        return stack;
     }
 
     /** An item from its id and an SNBT compound of components. Empty if either is invalid. */
