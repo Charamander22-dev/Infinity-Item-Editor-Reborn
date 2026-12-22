@@ -5,6 +5,7 @@ import infinityitemeditor.core.TextFormat;
 import infinityitemeditor.gui.EditSession;
 import infinityitemeditor.gui.ItemEditScreen;
 import infinityitemeditor.gui.style.StyleManager;
+import infinityitemeditor.gui.widget.ContextMenu;
 import infinityitemeditor.gui.widget.FormatPalette;
 import infinityitemeditor.gui.widget.GlowPalette;
 import infinityitemeditor.gui.widget.NumberSlider;
@@ -14,6 +15,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.Holder;
 import net.minecraft.core.UUIDUtil;
@@ -30,6 +32,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -47,6 +52,8 @@ public class EntityScreen extends ItemEditScreen {
     private int mobButtonX = -1, mobButtonY;
     private EntityType<?> shownType;
     private int ownerLabelX = -1, ownerLabelY;
+    /** The online players matching the Owner field, while it has focus. */
+    private ContextMenu ownerMenu;
 
     public EntityScreen(Screen parent, EditSession session) {
         super(Component.translatable("gui.entity"), parent, session);
@@ -306,6 +313,50 @@ public class EntityScreen extends ItemEditScreen {
         showOk(Component.literal("Owner set to " + label));
     }
 
+    private static final int OWNER_ROWS = 8;
+
+    /** Online players whose name starts with the typed text, nearest first; unloaded ones last. */
+    private ContextMenu buildOwnerMenu() {
+        if (ownerField == null || !ownerField.isFocused() || minecraft.getConnection() == null
+                || minecraft.player == null || minecraft.level == null) return null;
+        String typed = ownerField.getValue().trim();
+        List<PlayerInfo> players = new ArrayList<>();
+        for (PlayerInfo info : minecraft.getConnection().getOnlinePlayers()) {
+            if (info.getProfile().name().regionMatches(true, 0, typed, 0, typed.length())) players.add(info);
+        }
+        players.sort(Comparator.<PlayerInfo>comparingDouble(info -> {
+            var player = minecraft.level.getPlayerByUUID(info.getProfile().id());
+            return player == null ? Double.MAX_VALUE : player.distanceToSqr(minecraft.player);
+        }).thenComparing(info -> info.getProfile().name(), String.CASE_INSENSITIVE_ORDER));
+        List<ContextMenu.Option> options = new ArrayList<>();
+        for (PlayerInfo info : players.subList(0, Math.min(OWNER_ROWS, players.size()))) {
+            options.add(ContextMenu.Option.of(Component.literal(info.getProfile().name()), () -> {
+                setOwnerUuid(info.getProfile().id(), info.getProfile().name());
+                setFocused(null);
+                ownerField.setFocused(false);
+            }));
+        }
+        if (options.isEmpty()) return null;
+        int h = options.size() * 12 + 4;
+        int y = ownerField.getY() + 18;
+        if (y + h > height) y = ownerField.getY() - h - 2;
+        return new ContextMenu(font, options, ownerField.getX(), y, width, height);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (ownerMenu != null) {
+            ContextMenu menu = ownerMenu;
+            // false means a name was picked or the click was outside the menu
+            boolean inMenu = menu.click(event.x(), event.y());
+            if (inMenu || !ownerField.isFocused()) {
+                ownerMenu = null;
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
     /** Turns the item into the spawn egg of the chosen mob, keeping its data. */
     private void makeEgg() {
         EntityType<?> type = type();
@@ -342,5 +393,7 @@ public class EntityScreen extends ItemEditScreen {
         if (!(stack().getItem() instanceof SpawnEggItem)) {
             g.text(font, Component.translatable("gui.entity.notegg").withStyle(ChatFormatting.GOLD), 50, 20, 0xFFFFFFFF);
         }
+        ownerMenu = buildOwnerMenu();
+        if (ownerMenu != null) ownerMenu.extract(g, mouseX, mouseY, width, height);
     }
 }
