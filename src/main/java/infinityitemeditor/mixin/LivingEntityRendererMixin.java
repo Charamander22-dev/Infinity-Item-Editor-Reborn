@@ -25,9 +25,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class LivingEntityRendererMixin {
     @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z", at = @At("HEAD"), cancellable = true)
     private void infinityitemeditor$showInvisibleName(LivingEntity entity, double distSq, CallbackInfoReturnable<Boolean> cir) {
-        if (!Config.get().invisibleEntitiesVisible) return;
+        if (!Config.get().invisibleEntitiesVisible && !Config.get().forceNametags) return;
         Minecraft mc = Minecraft.getInstance();
-        if (entity == mc.player || distSq > 64.0 * 64.0) return;
+        if (entity == mc.player || entity == mc.getCameraEntity() || distSq > 64.0 * 64.0) return;
         if (entity instanceof Player || entity.hasCustomName()) {
             cir.setReturnValue(true);
             return;
@@ -41,9 +41,9 @@ public abstract class LivingEntityRendererMixin {
             at = @At("TAIL"))
     private void infinityitemeditor$hands(LivingEntity entity, LivingEntityRenderState state, float partialTicks, CallbackInfo ci) {
         MobHeldItems.extract((LivingEntityRenderer<?, ?, ?>) (Object) this, entity, state);
-        if (!Config.get().invisibleEntitiesVisible) return;
+        if (!Config.get().invisibleEntitiesVisible && !Config.get().forceNametags) return;
         Minecraft mc = Minecraft.getInstance();
-        if (entity == mc.player || state.distanceToCameraSq > 64.0 * 64.0) return;
+        if (entity == mc.player || entity == mc.getCameraEntity() || state.distanceToCameraSq > 64.0 * 64.0) return;
         if (state.nameTag == null) {
             Component tag = null;
             if (entity instanceof Player) {
