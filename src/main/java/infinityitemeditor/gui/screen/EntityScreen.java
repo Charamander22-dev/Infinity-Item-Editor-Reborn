@@ -47,6 +47,16 @@ public class EntityScreen extends ItemEditScreen {
     private static final String[] FLAGS = {"NoAI", "Silent", "Invulnerable", "Glowing", "NoGravity", "PersistenceRequired",
             "CustomNameVisible", "LeftHanded", "CanPickUpLoot", "HasVisualFire", "IsBaby", "Tame"};
 
+    /** Mobs that can be tamed. Most are tamed by having an Owner; horses also save Tame. */
+    private static final java.util.Set<String> TAMEABLE = java.util.Set.of("minecraft:wolf", "minecraft:cat",
+            "minecraft:parrot", "minecraft:horse", "minecraft:donkey", "minecraft:mule", "minecraft:llama",
+            "minecraft:trader_llama", "minecraft:camel", "minecraft:skeleton_horse", "minecraft:zombie_horse",
+            "minecraft:nautilus", "minecraft:zombie_nautilus");
+
+    private boolean tameable() {
+        return TAMEABLE.contains(ItemData.entityTypeId(type()));
+    }
+
     private EditBox nameField;
     private EditBox ownerField;
     private int mobButtonX = -1, mobButtonY;
@@ -157,8 +167,14 @@ public class EntityScreen extends ItemEditScreen {
         CompoundTag tag = data();
         for (int i = 0; i < FLAGS.length; i++) {
             String flag = FLAGS[i];
-            add(new StyledToggle(x + (i % cols) * (cw + 4), y + (i / cols) * 14, cw, 13, Component.literal(flag), tag.getBooleanOr(flag, false), v -> {
+            add(new StyledToggle(x + (i % cols) * (cw + 4), y + (i / cols) * 14, cw, 13, Component.literal(flag),
+                    tag.getBooleanOr(flag, false) || flag.equals("Tame") && tameable() && tag.contains("Owner"), v -> {
                 CompoundTag t = data();
+                if (flag.equals("Tame") && tameable()) {
+                    // Taming needs an owner: yourself unless one is already set.
+                    if (!v) t.remove("Owner");
+                    else if (!t.contains("Owner")) t.putIntArray("Owner", UUIDUtil.uuidToIntArray(minecraft.player.getUUID()));
+                }
                 if (v) t.putBoolean(flag, true);
                 else t.remove(flag);
                 if (flag.equals("IsBaby")) {
@@ -167,6 +183,7 @@ public class EntityScreen extends ItemEditScreen {
                     else t.remove("Age");
                 }
                 write(t);
+                if (flag.equals("Tame")) rebuildWidgets();
             }));
         }
         y += ((FLAGS.length + cols - 1) / cols) * 14 + 1;
@@ -228,8 +245,9 @@ public class EntityScreen extends ItemEditScreen {
         add(StyledButton.of(bx + setBtnW + meBtnW + 6, y - 1, clrBtnW, 18, Component.literal("x"), () -> {
             CompoundTag t = data();
             t.remove("Owner");
+            if (tameable()) t.remove("Tame");
             write(t);
-            if (ownerField != null) ownerField.setValue("");
+            rebuildWidgets();
             showOk(Component.literal("Cleared Owner"));
         })).tooltip(Component.literal("Remove Owner tag"));
         addFooter();
@@ -308,7 +326,9 @@ public class EntityScreen extends ItemEditScreen {
     private void setOwnerUuid(UUID uuid, String label) {
         CompoundTag t = data();
         t.putIntArray("Owner", UUIDUtil.uuidToIntArray(uuid));
+        if (tameable()) t.putBoolean("Tame", true);
         write(t);
+        rebuildWidgets();
         if (ownerField != null) ownerField.setValue(label);
         showOk(Component.literal("Owner set to " + label));
     }
