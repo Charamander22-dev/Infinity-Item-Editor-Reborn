@@ -179,15 +179,19 @@ public final class ClientEvents {
         Config config = Config.get();
         config.barriersVisible = !config.barriersVisible;
         Config.save();
+        redrawBlocks(mc);
+        mc.player.sendOverlayMessage(Component.translatable(config.barriersVisible ? "gui.barriers.shown" : "gui.barriers.hidden"));
+    }
+
+    public static void redrawBlocks(Minecraft mc) {
         // Re-mesh every section in view, in place: the old geometry stays drawn until each new
         // mesh is ready, so no chunk blinks out (a full invalidate made them vanish and reload).
-        if (mc.level != null) {
+        if (mc.level != null && mc.player != null) {
             int r = mc.options.getEffectiveRenderDistance() + 1;
             net.minecraft.core.SectionPos at = net.minecraft.core.SectionPos.of(mc.player.blockPosition());
             mc.level.setSectionRangeDirty(at.x() - r, mc.level.getMinSectionY(), at.z() - r,
                     at.x() + r, mc.level.getMaxSectionY(), at.z() + r);
         }
-        mc.player.sendOverlayMessage(Component.translatable(config.barriersVisible ? "gui.barriers.shown" : "gui.barriers.hidden"));
     }
 
     public static void toggleInvisibleEntities(Minecraft mc) {

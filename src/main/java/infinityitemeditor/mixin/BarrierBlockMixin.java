@@ -20,6 +20,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class BarrierBlockMixin {
     @Inject(method = "getRenderShape", at = @At("HEAD"), cancellable = true)
     private void infinityitemeditor$visibleBarrier(BlockState state, CallbackInfoReturnable<RenderShape> cir) {
-        if (Config.get().barriersVisible) cir.setReturnValue(RenderShape.MODEL);
+        Config config = Config.get();
+        if (!config.barriersVisible) return;
+        Object block = this;
+        boolean shown = block instanceof BarrierBlock ? config.barrierShowBarriers
+                : block instanceof LightBlock ? config.barrierShowLightBlocks
+                : config.barrierShowStructureVoids;
+        if (shown) cir.setReturnValue(RenderShape.MODEL);
     }
 }

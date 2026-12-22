@@ -84,6 +84,10 @@ public class Config {
     public String headAppUuid = DEFAULT_HEAD_APP_UUID;
     /** Barriers, light blocks and structure voids drawn as solid blocks. Toggled with the barrier key. */
     public boolean barriersVisible = false;
+    /** Which invisible blocks the barrier toggle shows. */
+    public boolean barrierShowBarriers = true;
+    public boolean barrierShowLightBlocks = true;
+    public boolean barrierShowStructureVoids = true;
     /** Invisible players, armor stands, item frames, and mobs drawn fully visible on the client. */
     public boolean invisibleEntitiesVisible = false;
     /** Nameplates from infinityitemeditor-data/players/&lt;uuid&gt;.json under player names. */
