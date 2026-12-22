@@ -20,14 +20,24 @@ import java.util.UUID;
  */
 @Mixin(ClientPacketListener.class)
 public abstract class LibsDisguisesNameplateMixin {
+
     @Inject(method = "handleAddEntity", at = @At("TAIL"))
-    private void infinityitemeditor$capturePlayerEntity(ClientboundAddEntityPacket packet, CallbackInfo ci) {
+    private void infinityitemeditor$capturePlayerEntity(
+            ClientboundAddEntityPacket packet,
+            CallbackInfo ci
+    ) {
         ClientPacketListener connection = (ClientPacketListener) (Object) this;
         UUID entityUuid = packet.getUUID();
+
         PlayerInfo info = connection.getPlayerInfo(entityUuid);
-        if (info == null || info.getProfile() == null) return;
+        if (info == null || info.getProfile() == null) {
+            return;
+        }
 
         InvisiblePlayerNameplates.rememberPlayerSpawn(
-                packet.getId(), entityUuid, info.getProfile().getName());
+                packet.getId(),
+                entityUuid,
+                info.getProfile().getName()
+        );
     }
 }
