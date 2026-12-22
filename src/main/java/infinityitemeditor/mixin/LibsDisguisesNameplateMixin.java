@@ -1,11 +1,10 @@
 package infinityitemeditor.mixin;
 
 import infinityitemeditor.render.InvisiblePlayerNameplates;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,9 +20,8 @@ import java.util.UUID;
 public abstract class LibsDisguisesNameplateMixin {
     @Inject(method = "handleAddEntity", at = @At("TAIL"))
     private void infinityitemeditor$capturePlayerEntity(ClientboundAddEntityPacket packet, CallbackInfo ci) {
-        if (packet.getType() != EntityType.PLAYER) return;
+        if (packet.getType() != EntityTypes.PLAYER) return;
 
-        Minecraft minecraft = Minecraft.getInstance();
         ClientPacketListener connection = (ClientPacketListener) (Object) this;
         UUID playerId = packet.getUUID();
         PlayerInfo info = connection.getPlayerInfo(playerId);
