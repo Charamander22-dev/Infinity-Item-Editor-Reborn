@@ -90,6 +90,8 @@ public class Config {
     public boolean barrierShowStructureVoids = true;
     /** Invisible players, armor stands, item frames, and mobs drawn fully visible on the client. */
     public boolean invisibleEntitiesVisible = false;
+    /** Always draws names above players and named mobs, even when the server hides name tags. */
+    public boolean forceNametags = false;
     /** Nameplates from infinityitemeditor-data/players/&lt;uuid&gt;.json under player names. */
     public boolean playerNameplatesEnabled = true;
     /** Hides a chat message that is identical to the one before it (the original's chat handler). */
