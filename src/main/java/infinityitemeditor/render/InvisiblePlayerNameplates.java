@@ -1,6 +1,10 @@
 package infinityitemeditor.render;
 
+import infinityitemeditor.core.InventoryCopy;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -24,6 +28,10 @@ public final class InvisiblePlayerNameplates {
     private static final Map<UUID, ArmorStand> PLAYER_PLATES = new HashMap<>();
     private static final Map<Integer, TrackedPlayer> PLAYER_ENTITIES = new HashMap<>();
     private static final Map<Integer, ArmorStand> DISGUISE_PLATES = new HashMap<>();
+    /** Mobs the server has already been asked about, so each is asked once. */
+    private static final Set<Integer> ASKED = new HashSet<>();
+    private static long askedAt;
+    private static boolean waiting;
     private static Level activeLevel;
     private static long clientTick;
 
@@ -33,6 +41,7 @@ public final class InvisiblePlayerNameplates {
     /** Called by the packet mixin after a real player entity spawn is handled. */
     public static void rememberPlayerSpawn(int entityId, UUID playerId, String playerName) {
         if (playerName == null || playerName.isBlank()) return;
+        ASKED.remove(entityId);
         PLAYER_ENTITIES.put(entityId, new TrackedPlayer(playerName, clientTick));
     }
 
@@ -54,6 +63,7 @@ public final class InvisiblePlayerNameplates {
         }
 
         clientTick++;
+        askServer(minecraft);
         Set<UUID> wantedPlayers = new HashSet<>();
         for (Player player : level.players()) {
             if (player == minecraft.player || !player.isInvisibleTo(minecraft.player)) continue;
@@ -119,6 +129,43 @@ public final class InvisiblePlayerNameplates {
         });
     }
 
+    /**
+     * For mobs that were already disguised when they came into view: with op, the server's
+     * data for the entity says whether it is really a player. One request at a time, because
+     * the query handler keeps a single callback.
+     */
+    private static void askServer(Minecraft minecraft) {
+        if (minecraft.getConnection() == null || !InventoryCopy.canFetch(minecraft) || InventoryCopy.busy()) return;
+        long since = clientTick - askedAt;
+        if (since < 10 || waiting && since < 60) return;
+        for (Entity entity : minecraft.level.entitiesForRendering()) {
+            int id = entity.getId();
+            if (!(entity instanceof LivingEntity) || entity instanceof Player
+                    || PLAYER_PLATES.containsValue(entity) || DISGUISE_PLATES.containsValue(entity)
+                    || PLAYER_ENTITIES.containsKey(id) || ASKED.contains(id)
+                    || entity.distanceToSqr(minecraft.player) > 64 * 64) continue;
+            Level level = minecraft.level;
+            askedAt = clientTick;
+            waiting = true;
+            minecraft.getConnection().getDebugQueryHandler().queryEntityTag(id, tag -> {
+                waiting = false;
+                if (minecraft.level != level || tag == null) return;
+                ASKED.add(id);
+                String name = playerName(minecraft, tag);
+                if (name != null) rememberPlayerSpawn(id, null, name);
+            });
+            return;
+        }
+    }
+
+    /** The name in the player list for this entity data, or null if it is not a listed player. */
+    private static String playerName(Minecraft minecraft, CompoundTag tag) {
+        if (!tag.contains("playerGameType") || minecraft.getConnection() == null) return null;
+        UUID uuid = tag.getIntArray("UUID").map(UUIDUtil::uuidFromIntArray).orElse(null);
+        PlayerInfo info = uuid == null ? null : minecraft.getConnection().getPlayerInfo(uuid);
+        return info == null ? null : info.getProfile().name();
+    }
+
     private static ArmorStand createPlate(Level level, double x, double y, double z,
                                           net.minecraft.network.chat.Component name) {
         ArmorStand plate = new ArmorStand(level, x, y, z);
@@ -154,6 +201,9 @@ public final class InvisiblePlayerNameplates {
         PLAYER_PLATES.clear();
         DISGUISE_PLATES.clear();
         PLAYER_ENTITIES.clear();
+        ASKED.clear();
+        waiting = false;
+        askedAt = 0;
         activeLevel = null;
         clientTick = 0;
     }
