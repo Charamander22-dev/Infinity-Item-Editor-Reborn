@@ -43,6 +43,9 @@ public class SettingsScreen extends ParentScreen {
             Row.flag("dedupeChat", "Hide repeated chat messages", "A message identical to the one before it is not shown again."),
             Row.section("World"),
             Row.flag("barriersVisible", "Show barriers, light blocks, structure voids", "Draws the invisible blocks as solid blocks. Also on the barrier key (B)."),
+            Row.flag("barrierShowBarriers", "  Include barriers", "Shown while the invisible blocks are on."),
+            Row.flag("barrierShowLightBlocks", "  Include light blocks", "Shown while the invisible blocks are on."),
+            Row.flag("barrierShowStructureVoids", "  Include structure voids", "Shown while the invisible blocks are on."),
             Row.flag("invisibleEntitiesVisible", "Show invisible players & entities", "Renders invisible players, armor stands, item frames, and mobs as fully visible."),
             Row.flag("containerPeekEnabled", "Container peek", "Shows a looked-at container's items under the crosshair (needs op)."),
             Row.flag("playerNameplatesEnabled", "Player nameplates", "Extra nameplates from infinityitemeditor-data/players."),
@@ -177,6 +180,7 @@ public class SettingsScreen extends ParentScreen {
                     else f.setBoolean(Config.get(), !f.getBoolean(Config.get()));
                 } else {
                     f.setBoolean(Config.get(), !f.getBoolean(Config.get()));
+                    if (row.field().startsWith("barrierShow")) ClientEvents.redrawBlocks(minecraft);
                 }
             } else if (f.getType() == int.class) {
                 int v = (int) Math.max(row.min(), Math.min(row.max(), f.getInt(Config.get()) + direction * row.step()));
